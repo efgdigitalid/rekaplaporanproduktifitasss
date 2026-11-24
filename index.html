@@ -285,7 +285,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v73</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v74</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -299,6 +299,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
       <button class="tab"     onclick="switchTab('mtd',this)">📈 MTD</button>
       <button class="tab"     onclick="switchTab('salesman',this)">👥 Salesman</button>
       <button class="tab"     onclick="switchTab('target',this)">🎯 Target</button>
+      <button class="tab"     onclick="switchTab('impor',this)">📥 Impor</button>
     </div>
 
     <!-- ══════════ TAB: REKAP (By Day) ══════════ -->
@@ -486,6 +487,57 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
         <div class="empty-st"><div class="ico">👥</div><p>Memuat daftar salesman...</p></div>
       </div>
     </div>
+    <!-- ===== TAB IMPOR ===== -->
+    <div id="tabImpor" class="hidden">
+      <div class="fcard" style="margin-bottom:12px">
+        <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--muted2);text-transform:uppercase;margin-bottom:8px">📥 Impor Laporan dari File</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:12px">AR Aging, RPS, Exc VAT, atau Sales Book (PDF / Excel / foto). Bisa sampai 3 file sekaligus; jenisnya dikenali otomatis.</div>
+        <label for="imporFile" id="imporDrop" style="display:block;border:2px dashed var(--border);border-radius:14px;padding:26px 14px;text-align:center;cursor:pointer;background:var(--bg)">
+          <div style="font-size:30px;margin-bottom:6px">📂</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Tarik file ke sini atau ketuk untuk memilih</div>
+          <div style="font-size:11px;color:var(--muted2);margin-top:4px">PDF · XLS/XLSX · CSV · JPG/PNG</div>
+        </label>
+        <input type="file" id="imporFile" multiple accept=".pdf,.xls,.xlsx,.xlsm,.csv,image/*" style="display:none" onchange="imporPilihFile(this.files); this.value=''">
+        <div id="imporStatus" style="font-size:12px;color:var(--muted);margin-top:10px;display:none"></div>
+        <div id="imporCatatan" style="font-size:12px;color:var(--orange);margin-top:8px;line-height:1.6"></div>
+        <div id="imporAnon"></div>
+      </div>
+
+      <div id="imporHasil" class="hidden">
+        <div class="fcard" style="margin-bottom:12px">
+          <div class="fld" style="margin-bottom:12px"><label>Tanggal Data</label><input type="date" id="imporTgl" onchange="imporMuatTersimpan()"></div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--muted2);text-transform:uppercase;margin-bottom:6px">Hasil Baca (bisa dikoreksi)</div>
+          <div id="imporTabel" style="overflow-x:auto;margin-bottom:10px"></div>
+          <div style="font-size:10px;color:var(--muted2);line-height:1.6;margin-bottom:12px">Kotak kuning = belum ada nilainya dari file. Isi manual jika perlu (ketik 0 bila memang nol).</div>
+          <button class="btn-wa" style="margin:0 0 10px;width:100%" onclick="imporSimpan(false)">💾 Simpan — isi otomatis form salesman</button>
+          <button class="btn-wa" style="margin:0;width:100%" onclick="imporSimpan(true)">📤 Simpan &amp; Terbitkan jadi laporan harian</button>
+        </div>
+      </div>
+
+      <div class="fcard" style="margin-bottom:12px">
+        <div style="font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--muted2);text-transform:uppercase;margin-bottom:10px">Data Impor Tersimpan (tanggal terpilih)</div>
+        <div id="imporTersimpan"><div class="empty-st" style="padding:14px"><p>Pilih tanggal di atas, atau upload file dulu.</p></div></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);margin:12px 0;cursor:pointer">
+          <input type="checkbox" id="imporTimpa" style="width:18px;height:18px"> Timpa laporan yang sudah ada (POD isian salesman tetap aman)
+        </label>
+        <button class="btn-wa" style="margin:0;width:100%" onclick="imporTerbitkanTersimpan()">📤 Terbitkan data tersimpan jadi laporan harian</button>
+        <div id="imporLaporan" style="margin-top:12px"></div>
+      </div>
+
+      <details class="fcard" style="margin-bottom:12px">
+        <summary style="font-size:12px;font-weight:700;cursor:pointer;color:var(--text)">⚙️ Pengaturan Impor</summary>
+        <div style="margin-top:14px">
+          <div class="fld"><label>Password Upload (untuk salesman)</label><div style="display:flex;gap:8px"><input type="text" id="impPass" placeholder="belum diatur" style="flex:1"><button onclick="imporSimpanPengaturan('pass')" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer">Simpan</button></div>
+            <div style="font-size:10px;color:var(--muted2);margin-top:5px">Berikan password ini ke salesman yang boleh upload. Ganti kapan saja.</div></div>
+          <div class="fld"><label>Kunci Gemini API (baca foto/scan)</label><div style="display:flex;gap:8px"><input type="password" id="impKey" placeholder="tempel kunci API" style="flex:1" autocomplete="off"><button onclick="imporSimpanPengaturan('key')" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer">Simpan</button></div>
+            <div id="impKeyStatus" style="font-size:10px;color:var(--muted2);margin-top:5px">Disimpan di server, tidak pernah dikirim ke HP salesman.</div></div>
+          <div class="fld" style="margin-bottom:0"><label>RPS bawaan (untuk Sales Book)</label><input type="number" id="impRps" value="30" min="1" onchange="localStorage.setItem('impor_rps_def',this.value)"></div>
+          <div id="impDriveStatus" style="font-size:10px;color:var(--muted2);margin-top:10px"></div>
+        </div>
+      </details>
+    </div>
+    <!-- ===== /TAB IMPOR ===== -->
+
     <div id="tabTarget" class="hidden">
       <div class="siklus-act" style="margin-bottom:14px">
         <div class="pdot"></div>
@@ -592,7 +644,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 
 <script>
 // ═══════════════════════════════════
-const GAS_URL = 'https://script.google.com/macros/s/AKfycbzuzjWtKSBAvV2euXi8X1sJOIHcisNySDQOum8KleNyYvmqKUC51FwN0iOzSJ1ncTkh/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwdkyMUmZvhyP73zzm6dEsosemmR1_LPfJki_kQhF_K9aVNmeAph2FcERbBOpqCvFiz/exec';
 // ═══════════════════════════════════
 
 const KODE   = ['S005','S016','S017','S018','S019','S120','S121'];
@@ -649,7 +701,7 @@ function doLogout(){ sessionStorage.removeItem('spv_pw'); location.reload(); }
 function switchTab(t, btn){
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
   btn.classList.add('on');
-  ['tabRekap','tabMTD','tabSalesman','tabTarget'].forEach(id=>
+  ['tabRekap','tabMTD','tabSalesman','tabTarget','tabImpor'].forEach(id=>
     document.getElementById(id).classList.toggle('hidden',
       id !== 'tab'+t.charAt(0).toUpperCase()+t.slice(1)));
   if(t === 'salesman') loadSalesmanList();
@@ -657,6 +709,7 @@ function switchTab(t, btn){
   if(t === 'target'){
     initTargetTab();
   }
+  if(t === 'impor') imporTabDibuka();
 }
 
 function setView(v, btn){
@@ -2060,6 +2113,436 @@ function gantiKodeSalesman(k){
     } else { showToast(d.msg,true); }
   })
   .catch(function(){ showToast('Koneksi gagal',true); });
+}
+
+// ================================================================
+// IMPOR CORE — pembaca file laporan (AR Aging, RPS, Exc VAT, Sales Book, foto/scan)
+// Logika pembaca berasal dari aplikasi drag & drop (laporanharianslm-dragndrop), dibuat mandiri.
+// Dipakai bersama oleh dashboard supervisor dan form salesman.
+// ================================================================
+var ImporCore = (function(){
+  var LIB = { pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+              pdfWorker:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+              xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js' };
+  var LABEL = { ar:'AR Aging', rps:'RPS', exc:'Exc VAT' };
+  var workerUrl = null, memuat = {};
+
+  function muatScript(src){
+    if(memuat[src]) return memuat[src];
+    memuat[src] = new Promise(function(ok,gagal){
+      var s = document.createElement('script'); s.src = src; s.onload = ok;
+      s.onerror = function(){ delete memuat[src]; gagal(new Error('Komponen pembaca file gagal dimuat (cek internet)')); };
+      document.head.appendChild(s);
+    });
+    return memuat[src];
+  }
+  async function pastikanLib(jenis){
+    if(jenis==='xlsx' && !window.XLSX) await muatScript(LIB.xlsx);
+    if(jenis==='pdf'  && !window.pdfjsLib) await muatScript(LIB.pdf);
+  }
+  function num(s){ return Number(String(s).replace(/,/g,'')); }
+
+  // ---- AR Aging (urutan angka: Beginning, Net Sales, Collection, Ending AR, Current Debt)
+  function parseAr(lines, codes){
+    var out = {};
+    lines.forEach(function(l){
+      l = l.trim();
+      codes.filter(Boolean).forEach(function(code){
+        var re = new RegExp('^'+code+'\\b\\s*-?\\s*','i');
+        if(!re.test(l) || out[code]) return;
+        var rest = l.replace(re,'');
+        var nama = (rest.match(/^[^\d-]*/)||[''])[0].trim();
+        var n = (rest.slice(nama.length).match(/-?\d[\d,]*(?:\.\d+)?/g)||[]).map(num);
+        if(n.length>=5) out[code] = {nama:nama, ending:n[3], debt:n[4]};
+      });
+    });
+    return out;
+  }
+  // ---- RPS (blok "Salesman : Sxxx", lalu RPS, EFF.CALL RPS, Item Sold)
+  function parseRps(lines, codes){
+    var out = {}, cur = null;
+    lines.forEach(function(raw){
+      var l = raw.trim(), m = l.match(/Salesman\s*:?\s*(S\d{3})\b\s*-?\s*([^\d]*)/i);
+      if(m){ var k = m[1].toUpperCase(); cur = codes.indexOf(k)>=0 ? k : null; if(cur && !out[cur]) out[cur] = {nama:m[2].trim()}; return; }
+      if(!cur) return;
+      var o = out[cur], x;
+      if((x = l.match(/^RPS\s*:\s*(\d[\d,]*)/i)) && o.rps==null) o.rps = num(x[1]);
+      if((x = l.match(/EFF\.?\s*CALL\s*RPS\s*:\s*(\d[\d,]*)(?:\s+(\d+(?:\.\d+)?)\s*%)?/i)) && o.eff==null){ o.eff = num(x[1]); if(x[2]!=null) o.effPct = Number((Number(x[2])/100).toFixed(6)); }
+      if((x = l.match(/Item\s*Sold\s*per\s*Eff\.?\s*Call\s*:\s*(\d+(?:\.\d+)?)/i)) && o.avgItem==null) o.avgItem = Number(x[1]);
+      if((x = l.match(/^Item\s*Sold\s*:\s*(\d[\d,]*)/i)) && o.item==null) o.item = num(x[1]);
+    });
+    Object.keys(out).forEach(function(k){ var o = out[k]; if(o.rps==null && o.eff==null && o.item==null) delete out[k]; });
+    return out;
+  }
+  // ---- Exc VAT (angka pertama = harian; ketiga = MTD; keempat = target; kelima = yield %)
+  function parseExc(lines, codes){
+    var found = {}, anon = [], cur = null, seen = false;
+    lines.forEach(function(raw){
+      var l = raw.trim(), m = l.match(/Salesman\s*:?\s*(S\d{3})\b\s*-?\s*([^\d]*)/i);
+      if(m){ seen = true; var k = m[1].toUpperCase(); cur = codes.indexOf(k)>=0 ? k : null; if(cur && !found[cur]) found[cur] = {nama:m[2].trim()}; return; }
+      var x = l.match(/\bExc\.?\s*VAT\b(.*)$/i);
+      if(!x) return;
+      var n = (x[1].match(/-?\d[\d,]*(?:\.\d+)?/g)||[]).map(num);
+      if(!n.length) return;
+      var v = {exc:n[0], mtd:n[2], target:n[3], yield:n[4]!=null ? Number((n[4]/100).toFixed(6)) : undefined};
+      if(cur){ if(found[cur].exc==null) Object.assign(found[cur], v); } else if(!seen) anon.push(v);
+    });
+    Object.keys(found).forEach(function(k){ if(found[k].exc==null) delete found[k]; });
+    return {found:found, anon:anon};
+  }
+  // ---- Sales Book (OER14 By Customer By Invoice By Item): 1 file = 1 salesman
+  function parseSalesBook(lines, codes, rpsDef){
+    var txt = lines.join('\n'), custs = {}, nCust = 0, m, re1 = /Sub\s*Total\s*Customer\s*-\s*(\d+)/gi;
+    while((m = re1.exec(txt))){ if(!custs[m[1]]){ custs[m[1]] = 1; nCust++; } }
+    var items = 0, re2 = /(?<!\d)(\d{6})-[A-Za-z0-9]+/g;
+    while((m = re2.exec(txt))){ if(!custs[m[1]]) items++; }
+    var eff = nCust, rps = rpsDef > 0 ? rpsDef : 30;
+    var v = {nama:'', rps:rps, eff:eff, effPct:Number((eff/rps).toFixed(6)), item:items, avgItem:eff ? Number((items/eff).toFixed(2)) : undefined};
+    var sm = txt.match(/Salesman\s+(S\d{3})\s+to\s+(S\d{3})/i);
+    var dm = txt.match(/(\d{2})-(\d{2})-(20\d{2})\s+to\s+(\d{2})-(\d{2})-(20\d{2})/i);
+    var tgl = dm && dm[1]===dm[4] && dm[2]===dm[5] && dm[3]===dm[6] ? dm[3]+'-'+dm[2]+'-'+dm[1] : '';
+    var info = 'Sales Book: '+eff+' toko, '+items+' baris barang, RPS bawaan '+rps+'.';
+    if(!sm) return {found:{}, anon:[v], tgl:tgl, note:info+' Kode salesman tidak tertera di file.'};
+    var a = sm[1].toUpperCase(), b = sm[2].toUpperCase();
+    if(a!==b) return {found:{}, anon:[], tgl:tgl, note:info+' File memuat beberapa salesman ('+a+' sampai '+b+'), belum didukung. Buat laporan per salesman.'};
+    if(codes.indexOf(a)<0) return {found:{}, anon:[], tgl:tgl, note:info+' File ini untuk kode '+a+', bukan kode yang dipilih.'};
+    var f = {}; f[a] = v;
+    return {found:f, anon:[], tgl:tgl, note:info};
+  }
+  // tanggal data laporan (bulan/hari/tahun diikuti jam, bukan tanggal cetak)
+  function detectDate(lines){
+    for(var i=0;i<lines.length;i++){
+      var m = lines[i].match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\s+\d{1,2}:\d{2}:\d{2}\s*[AP]M/i);
+      if(m) return m[3]+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0');
+    }
+    return '';
+  }
+  function fromLines(lines, sel, ctx){
+    var codes = ctx.codes, txt0 = lines.join('\n');
+    if((sel==='auto'||sel==='rps') && /Sales\s*Book/i.test(txt0) && /Sub\s*Total\s*Customer/i.test(txt0)){
+      var r = parseSalesBook(lines, codes, ctx.rpsDef);
+      return {jenis:'rps', tgl:r.tgl||detectDate(lines), found:r.found, anon:r.anon, note:r.note};
+    }
+    var j = sel==='auto' ? (lines.some(function(l){ return /\bExc\.?\s*VAT\b/i.test(l); }) ? 'exc'
+                         : lines.some(function(l){ return /EFF\.?\s*CALL\s*RPS/i.test(l); }) ? 'rps' : 'ar') : sel;
+    var base = {jenis:j, tgl:detectDate(lines)};
+    if(j==='exc'){ var e = parseExc(lines, codes); return Object.assign({}, base, {found:e.found, anon:e.anon}); }
+    return Object.assign({}, base, {found: j==='rps' ? parseRps(lines, codes) : parseAr(lines, codes)});
+  }
+
+  async function pdfRead(f){
+    await pastikanLib('pdf');
+    if(!workerUrl){
+      var w = await (await fetch(LIB.pdfWorker)).text();
+      workerUrl = URL.createObjectURL(new Blob([w], {type:'text/javascript'}));
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+    var pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise;
+    var lines = [], first;
+    for(var p=1; p<=pdf.numPages; p++){
+      var pg = await pdf.getPage(p); if(p===1) first = pg;
+      var tc = await pg.getTextContent(), g = [];
+      tc.items.forEach(function(it){
+        if(!it.str.trim()) return;
+        var y = Math.round(it.transform[5]);
+        var r = g.find(function(r){ return Math.abs(r.y-y)<=3; }); if(!r){ r = {y:y, it:[]}; g.push(r); }
+        r.it.push([it.transform[4], it.str.trim()]);
+      });
+      g.sort(function(a,b){ return b.y-a.y; }).forEach(function(r){ lines.push(r.it.sort(function(a,b){ return a[0]-b[0]; }).map(function(x){ return x[1]; }).join(' ')); });
+    }
+    return {lines:lines, first:first};
+  }
+  async function pageToB64(pg){
+    var vp = pg.getViewport({scale:2}), c = document.createElement('canvas');
+    c.width = vp.width; c.height = vp.height;
+    await pg.render({canvasContext:c.getContext('2d'), viewport:vp}).promise;
+    return c.toDataURL('image/jpeg', .9).split(',')[1];
+  }
+  var b64of = function(f){ return new Promise(function(ok,no){ var r = new FileReader(); r.onload = function(){ ok(r.result.split(',')[1]); }; r.onerror = no; r.readAsDataURL(f); }); };
+  // foto dikecilkan dulu (maks 1600px) supaya kiriman ke server ringan
+  async function fotoB64(f){
+    try{
+      var url = URL.createObjectURL(f), img = new Image();
+      await new Promise(function(ok,no){ img.onload = ok; img.onerror = no; img.src = url; });
+      var sk = Math.min(1, 1600/Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width*sk); c.height = Math.round(img.height*sk);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      return c.toDataURL('image/jpeg', .85).split(',')[1];
+    }catch(e){ return b64of(f); }
+  }
+
+  // ---- foto / scan: prompt dibangun di sini, pembacaan lewat server (kunci Gemini tidak ada di HP)
+  function buatPrompt(sel, codes){
+    var hint = sel==='auto' ? 'Tentukan sendiri jenisnya.' : 'Jenisnya sudah pasti "'+sel+'".';
+    return 'Dokumen ini laporan salesman. Ada tiga jenis: "ar" = AR Aging Schedule by Salesman (kolom Ending AR dan Current Debt per salesman), "rps" = laporan kunjungan per salesman berisi RPS, EFF.CALL RPS, dan Item Sold, "exc" = laporan penjualan yang punya baris "Exc.VAT". '+hint+
+      ' Kode salesman yang dicari: '+codes.filter(Boolean).join(', ')+
+      '. Jenis ar: ambil ending_ar dan current_debt dari baris salesman (jangan baris Grand Total). Jenis exc: ambil exc_vat = angka pertama (paling kiri) pada baris "Exc.VAT" (bukan baris Total Incl.VAT atau Sub Total), mtd_exc_vat = angka ketiga dari kiri pada baris itu, target = angka keempat, yield_pct = angka kelima (persen, tanpa tanda %); kode boleh null jika tidak tertera di dokumen. Jenis rps: ambil rps (angka setelah "RPS :" di awal baris), eff_call_rps (angka setelah "EFF.CALL RPS :", bukan persen), item_sold (angka setelah "Item Sold :", bukan "Item Sold per Eff. Call"), eff_call_pct (angka persen di kanan angka EFF.CALL RPS, misalnya 73.33 tanpa tanda %), avg_item (angka setelah "Item Sold per Eff. Call :", misalnya 7.50). '+
+      'Balas hanya JSON: {"jenis":"ar, rps, atau exc","tanggal":"YYYY-MM-DD","rows":[{"kode":"S001","nama":"...","ending_ar":0,"current_debt":0,"rps":0,"eff_call_rps":0,"item_sold":0,"eff_call_pct":0,"avg_item":0,"exc_vat":0,"mtd_exc_vat":0,"target":0,"yield_pct":0}]}. '+
+      'Tanggal adalah tanggal data laporan (format bulan/hari/tahun, contoh 11/5/2026 = 2026-11-05), bukan tanggal cetak; kosongkan jika tidak ada. Angka tanpa pemisah ribuan. Lewati kode yang tidak ada di dokumen; isi null untuk field yang tidak relevan.';
+  }
+  async function bacaFoto(b64, mime, sel, ctx){
+    if(!ctx.foto) throw new Error('Pembacaan foto belum tersedia');
+    var teks = await ctx.foto(b64, mime, buatPrompt(sel, ctx.codes));
+    var data = JSON.parse(teks), codes = ctx.codes;
+    var j = sel==='auto' ? (['rps','exc'].indexOf(data.jenis)>=0 ? data.jenis : 'ar') : sel;
+    var found = {}, anon = [];
+    (data.rows||[]).forEach(function(x){
+      var k = String(x.kode||'').toUpperCase();
+      if(j==='exc'){ if(x.exc_vat==null) return;
+        var o = {exc:x.exc_vat, mtd:x.mtd_exc_vat, target:x.target, yield:x.yield_pct==null ? undefined : x.yield_pct/100};
+        if(codes.indexOf(k)>=0) found[k] = Object.assign({nama:x.nama||''}, o); else if(!k) anon.push(o); return; }
+      if(codes.indexOf(k)<0) return;
+      found[k] = j==='rps' ? {nama:x.nama||'', rps:x.rps, eff:x.eff_call_rps, effPct:x.eff_call_pct==null ? undefined : x.eff_call_pct/100, item:x.item_sold, avgItem:x.avg_item}
+                           : {nama:x.nama||'', ending:x.ending_ar, debt:x.current_debt};
+    });
+    return {jenis:j, tgl:/^\d{4}-\d{2}-\d{2}$/.test(data.tanggal||'') ? data.tanggal : '', found:found, anon:anon};
+  }
+
+  async function bacaFile(f, sel, ctx){
+    var e = (f.name.split('.').pop()||'').toLowerCase();
+    if(['xls','xlsx','xlsm','csv'].indexOf(e)>=0){
+      await pastikanLib('xlsx');
+      var wb = XLSX.read(await f.arrayBuffer(), {type:'array'}), lines = [];
+      wb.SheetNames.forEach(function(n){ XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:''}).forEach(function(r){ lines.push(r.join(' ')); }); });
+      return fromLines(lines, sel, ctx);
+    }
+    if(e==='pdf'){
+      var rd = await pdfRead(f);
+      if(rd.lines.join('').length<30) return bacaFoto(await pageToB64(rd.first), 'image/jpeg', sel, ctx);
+      return fromLines(rd.lines, sel, ctx);
+    }
+    if(f.type && f.type.indexOf('image/')===0) return bacaFoto(await fotoB64(f), 'image/jpeg', sel, ctx);
+    throw new Error('format belum didukung');
+  }
+
+  // baca maksimal 3 file sekaligus; hasil dikelompokkan per jenis (ar / rps / exc)
+  async function bacaBanyak(files, opt){
+    var fl = Array.prototype.slice.call(files).filter(Boolean).slice(0,3), batch = {}, notes = [];
+    var ctx = {codes:(opt.codes||[]).filter(Boolean), rpsDef:opt.rpsDef||30, foto:opt.foto};
+    var sel = fl.length>1 ? 'auto' : (opt.sel||'auto');
+    for(var i=0;i<fl.length;i++){
+      var f = fl[i]; if(opt.onStatus) opt.onStatus('Membaca '+(i+1)+' dari '+fl.length+': '+f.name+'...');
+      try{
+        var res = await bacaFile(f, sel, ctx);
+        if(res.note) notes.push(res.note);
+        if(batch[res.jenis]) notes.push('Ada dua file '+LABEL[res.jenis]+', dipakai '+f.name+'.');
+        batch[res.jenis] = Object.assign({}, res, {src:f.name});
+      }catch(err){ notes.push(f.name+': '+(err.message||err)+'.'); }
+    }
+    // salesman: file tanpa kode di dalamnya otomatis dianggap milik kodenya sendiri
+    if(opt.kodeDefault){
+      Object.keys(batch).forEach(function(j){ var b = batch[j];
+        if(!Object.keys(b.found).length && b.anon && b.anon.length) b.found[opt.kodeDefault] = Object.assign({nama:''}, b.anon[0]); });
+    }
+    return {batch:batch, notes:notes};
+  }
+
+  // gabungkan hasil per jenis menjadi 1 baris per kode: {kode, nama, rps, eff, item, exc, mtd, ending, debt}
+  function gabungkan(batch){
+    var map = {};
+    ['ar','rps','exc'].forEach(function(j){
+      var b = batch[j]; if(!b) return;
+      Object.keys(b.found).forEach(function(k){
+        var r = b.found[k], o = map[k] || (map[k] = {kode:k, nama:''});
+        if(r.nama && !o.nama) o.nama = r.nama;
+        if(j==='ar'){ o.ending = r.ending; o.debt = r.debt; }
+        if(j==='rps'){ o.rps = r.rps; o.eff = r.eff; o.item = r.item; }
+        if(j==='exc'){ o.exc = r.exc; o.mtd = r.mtd; }
+      });
+    });
+    return map;
+  }
+  function sumberDari(batch){ return ['ar','rps','exc'].filter(function(j){ return batch[j]; }).join(','); }
+  function tanggalDari(batch){ var t = ''; ['ar','rps','exc'].forEach(function(j){ if(!t && batch[j] && batch[j].tgl) t = batch[j].tgl; }); return t; }
+
+  return {bacaFoto:bacaFoto, buatPrompt:buatPrompt, bacaBanyak:bacaBanyak, bacaFile:bacaFile, gabungkan:gabungkan, sumberDari:sumberDari, tanggalDari:tanggalDari,
+          parseAr:parseAr, parseRps:parseRps, parseExc:parseExc, parseSalesBook:parseSalesBook, detectDate:detectDate, fromLines:fromLines, LABEL:LABEL};
+})();
+
+// ================================================================
+// TAB IMPOR (supervisor) — memakai ImporCore
+// ================================================================
+let imporBatch = {}, imporRows = {}, imporFiles = [], imporDriveAktif = false;
+const IMPOR_KOLOM = [['rps','RPS / Call'],['eff','EC'],['item','Item'],['exc','Sales Hi'],['mtd','Sales MTD'],['ending','Ending AR'],['debt','Curr. Debt']];
+
+function imporHariIni(){ const n = new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); }
+function imporRpsDef(){ return Number((document.getElementById('impRps')||{}).value) || 30; }
+
+async function imporFotoServer(b64, mime, prompt){
+  const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'baca_foto', password:pw, b64:b64, mime:mime, prompt:prompt})});
+  const d = await r.json();
+  if(!d.ok) throw new Error(d.msg || 'Gagal membaca foto');
+  return d.text;
+}
+
+function imporTabDibuka(){
+  const tg = document.getElementById('imporTgl');
+  if(tg && !tg.value) tg.value = imporHariIni();
+  const rd = localStorage.getItem('impor_rps_def'); if(rd) document.getElementById('impRps').value = rd;
+  imporPengaturanMuat(); imporMuatTersimpan();
+  const dz = document.getElementById('imporDrop');
+  if(dz && !dz._siap){
+    dz._siap = true;
+    ['dragenter','dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.style.borderColor = 'var(--accent)'; dz.style.background = 'rgba(59,130,246,.08)'; }));
+    ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.style.borderColor = ''; dz.style.background = ''; }));
+    dz.addEventListener('drop', e => { if(e.dataTransfer && e.dataTransfer.files.length) imporPilihFile(e.dataTransfer.files); });
+  }
+}
+
+async function imporPilihFile(files){
+  files = Array.from(files||[]); if(!files.length) return;
+  const st = document.getElementById('imporStatus'), cat = document.getElementById('imporCatatan');
+  st.style.display = 'block'; st.textContent = 'Membaca file...'; cat.innerHTML = '';
+  imporFiles = files.slice(0,3);
+  try{
+    const res = await ImporCore.bacaBanyak(files, {codes:KODE.slice(), rpsDef:imporRpsDef(), foto:imporFotoServer,
+                                                  onStatus:t => { st.textContent = t; }});
+    imporBatch = res.batch;
+    cat.innerHTML = res.notes.map(n => '• '+escAttr(n)).join('<br>');
+    imporGabung();
+    const tgl = ImporCore.tanggalDari(imporBatch);
+    if(tgl) document.getElementById('imporTgl').value = tgl;
+    const jml = Object.keys(imporBatch).map(j => ImporCore.LABEL[j]).join(', ');
+    st.textContent = Object.keys(imporBatch).length ? '✓ Terbaca: '+jml+(tgl ? ' · tanggal '+tgl : ' · tanggal tidak terdeteksi, pilih manual') : 'Tidak ada data yang terbaca.';
+    imporMuatTersimpan();
+  }catch(e){ st.textContent = ''; cat.textContent = 'Gagal membaca: '+(e.message||e); }
+}
+
+// kode anonim (file tanpa kode salesman): pilih kode dulu
+function imporRenderAnon(){
+  const box = document.getElementById('imporAnon'); let h = '';
+  Object.keys(imporBatch).forEach(j => {
+    const b = imporBatch[j];
+    if(b.anon && b.anon.length && !Object.keys(b.found).length){
+      h += '<div style="margin-top:10px;padding:10px;border:1px dashed var(--orange);border-radius:10px;font-size:12px">File '+ImporCore.LABEL[j]+' tidak mencantumkan kode salesman. Milik siapa? '+
+        '<div style="display:flex;gap:8px;margin-top:8px"><select id="imporAnon_'+j+'" style="flex:1;padding:8px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);color:var(--text)">'+
+        KODE.map(k => '<option>'+k+'</option>').join('')+'</select>'+
+        '<button onclick="imporPakaiAnon(\''+j+'\')" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:0 14px;font-weight:700;cursor:pointer">Pakai</button></div></div>';
+    }
+  });
+  box.innerHTML = h;
+}
+function imporPakaiAnon(j){
+  const k = document.getElementById('imporAnon_'+j).value, b = imporBatch[j];
+  b.found[k] = Object.assign({nama:''}, b.anon[0]); b.anon = [];
+  imporGabung();
+}
+
+function imporGabung(){
+  imporRows = ImporCore.gabungkan(imporBatch);
+  imporRenderAnon();
+  const ada = Object.keys(imporRows).length;
+  document.getElementById('imporHasil').classList.toggle('hidden', !ada && !Object.keys(imporBatch).length);
+  imporRender();
+}
+
+function imporRender(){
+  const ks = KODE.filter(k => imporRows[k]);
+  const box = document.getElementById('imporTabel');
+  if(!ks.length){ box.innerHTML = '<div class="empty-st" style="padding:14px"><p>Belum ada data untuk salesman yang terdaftar.</p></div>'; return; }
+  let h = '<table style="border-collapse:collapse;font-size:12px;min-width:640px;width:100%"><thead><tr><th style="text-align:left;padding:6px 4px;color:var(--muted2);font-size:10px">KODE</th>'+
+    IMPOR_KOLOM.map(c => '<th style="padding:6px 4px;color:var(--muted2);font-size:10px;text-align:center">'+c[1]+'</th>').join('')+'</tr></thead><tbody>';
+  ks.forEach(k => {
+    h += '<tr><td style="padding:5px 4px;font-weight:800;color:var(--accent)">'+k+'</td>';
+    IMPOR_KOLOM.forEach(c => {
+      const v = imporRows[k][c[0]], kosong = (v===undefined || v===null || v==='');
+      h += '<td style="padding:3px"><input type="number" step="any" id="ii_'+k+'_'+c[0]+'" value="'+(kosong?'':v)+'" '+
+        'style="width:100%;min-width:78px;padding:7px 6px;border-radius:7px;font-size:12px;text-align:right;color:var(--text);background:'+(kosong?'rgba(245,158,11,.12)':'var(--bg)')+';'+
+        'border:1.5px solid '+(kosong?'var(--orange)':'var(--border)')+'"></td>';
+    });
+    h += '</tr>';
+  });
+  box.innerHTML = h+'</tbody></table>';
+}
+
+function imporAmbilRows(){
+  const out = [];
+  KODE.forEach(k => {
+    if(!imporRows[k]) return;
+    const r = {kode:k};
+    IMPOR_KOLOM.forEach(c => { const el = document.getElementById('ii_'+k+'_'+c[0]); if(el && el.value !== '') r[c[0]] = Number(el.value); });
+    out.push(r);
+  });
+  return out;
+}
+
+async function imporKirimFileAsli(tgl){
+  if(!imporDriveAktif) return;
+  for(const f of imporFiles){
+    if(f.size > 8*1024*1024) continue;     // file besar dilewati agar tidak gagal
+    try{
+      const b64 = await new Promise((ok,no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+      await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'impor_simpan', password:pw, tanggal:tgl, rows:[], sumber:'', file:{name:f.name, mime:f.type, b64:b64}})});
+    }catch(e){}
+  }
+}
+
+async function imporSimpan(terbitkan){
+  const tgl = document.getElementById('imporTgl').value, rows = imporAmbilRows();
+  if(!tgl){ showToast('Pilih tanggal data dulu', true); return; }
+  if(!rows.length){ showToast('Belum ada data untuk disimpan', true); return; }
+  try{
+    const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'impor_simpan', password:pw, tanggal:tgl, rows:rows, sumber:ImporCore.sumberDari(imporBatch)})});
+    const d = await r.json();
+    if(!d.ok){ showToast(d.msg || 'Gagal menyimpan', true); return; }
+    showToast('✓ '+d.tersimpan+' salesman tersimpan'+(terbitkan ? ' — menerbitkan...' : ' — form salesman terisi otomatis'));
+    imporKirimFileAsli(tgl);
+    if(terbitkan) await imporTerbitkanTersimpan(); else imporMuatTersimpan();
+  }catch(e){ showToast('Koneksi gagal', true); }
+}
+
+async function imporMuatTersimpan(){
+  const tgl = (document.getElementById('imporTgl')||{}).value, box = document.getElementById('imporTersimpan');
+  if(!tgl || !box) return;
+  try{
+    const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'impor_list', password:pw, tanggal:tgl})});
+    const d = await r.json();
+    if(!d.ok){ box.innerHTML = '<div class="empty-st" style="padding:14px"><p>'+escAttr(d.msg||'Gagal memuat')+'</p></div>'; return; }
+    if(!d.rows.length){ box.innerHTML = '<div class="empty-st" style="padding:14px"><p>Belum ada data impor untuk '+tgl+'.</p></div>'; return; }
+    const ada = o => ['rps','eff','item'].every(f => o[f]!==null) ? '✅' : ((['rps','eff','item'].some(f => o[f]!==null)) ? '🟡' : '⬜');
+    box.innerHTML = '<table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr style="color:var(--muted2);font-size:10px"><th style="text-align:left;padding:4px">KODE</th><th>RPS</th><th>Sales</th><th>AR</th><th style="text-align:left;padding-left:8px">STATUS</th></tr></thead><tbody>'+
+      d.rows.map(o => '<tr style="border-top:1px solid var(--border)"><td style="padding:7px 4px;font-weight:800;color:var(--accent)">'+o.kode+'</td>'+
+        '<td style="text-align:center">'+ada(o)+'</td><td style="text-align:center">'+(o.exc!==null?'✅':'⬜')+'</td><td style="text-align:center">'+((o.ending!==null&&o.debt!==null)?'✅':'⬜')+'</td>'+
+        '<td style="padding-left:8px;font-size:11px;color:var(--muted)">'+(o.laporan_ada ? '📄 laporan ada' : 'belum ada laporan')+(o.diterbitkan ? ' · terbit' : '')+'</td></tr>').join('')+'</tbody></table>'+
+      '<div style="font-size:10px;color:var(--muted2);margin-top:6px">✅ lengkap · 🟡 sebagian · ⬜ belum ada. RPS = Call/EC/Item; Sales = Exc VAT; AR = Ending AR + Current Debt.</div>';
+  }catch(e){ box.innerHTML = '<div class="empty-st" style="padding:14px"><p>Koneksi gagal</p></div>'; }
+}
+
+async function imporTerbitkanTersimpan(){
+  const tgl = document.getElementById('imporTgl').value, out = document.getElementById('imporLaporan');
+  if(!tgl){ showToast('Pilih tanggal dulu', true); return; }
+  out.innerHTML = '<span class="spin-sm"></span> Menerbitkan...';
+  try{
+    const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'impor_terbitkan', password:pw, tanggal:tgl, timpa:document.getElementById('imporTimpa').checked})});
+    const d = await r.json();
+    if(!d.ok){ out.innerHTML = ''; showToast(d.msg || 'Gagal menerbitkan', true); return; }
+    const ikon = {diterbitkan:'✅', diperbarui:'🔄', dilewati:'⏭️', 'tidak lengkap':'⚠️'};
+    out.innerHTML = '<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--text)">'+d.siklus+' · '+d.diterbitkan+' baru, '+d.diperbarui+' diperbarui, '+d.dilewati+' dilewati, '+d.tidak_lengkap+' belum lengkap</div>'+
+      d.hasil.map(h => '<div style="font-size:12px;padding:5px 0;border-top:1px solid var(--border)">'+(ikon[h.status]||'•')+' <strong>'+h.kode+'</strong> — '+escAttr(h.info)+'</div>').join('');
+    showToast('✓ Selesai: '+(d.diterbitkan+d.diperbarui)+' laporan tercatat');
+    imporMuatTersimpan();
+    if(typeof loadData === 'function') loadData();
+  }catch(e){ out.innerHTML = ''; showToast('Koneksi gagal', true); }
+}
+
+async function imporPengaturanMuat(){
+  try{
+    const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify({action:'impor_pengaturan_get', password:pw})});
+    const d = await r.json(); if(!d.ok) return;
+    document.getElementById('impPass').value = d.upload_pass || '';
+    document.getElementById('impKeyStatus').textContent = d.gemini_set ? '✓ Kunci tersimpan di server (tidak ditampilkan). Isi lagi hanya jika ingin mengganti.' : 'Belum diatur — baca foto/scan belum bisa dipakai. Excel & PDF tidak membutuhkannya.';
+    imporDriveAktif = !!d.drive;
+    document.getElementById('impDriveStatus').textContent = d.drive ? '✓ File asli otomatis disimpan ke Google Drive.' : 'File asli tidak disimpan ke Drive (isi FOLDER_ID_IMPOR di Code.gs jika ingin diaktifkan).';
+  }catch(e){}
+}
+async function imporSimpanPengaturan(jenis){
+  const body = {action:'impor_pengaturan_set', password:pw};
+  if(jenis==='pass') body.upload_pass = document.getElementById('impPass').value.trim();
+  else body.gemini_key = document.getElementById('impKey').value.trim();
+  try{
+    const r = await fetch(GAS_URL, {method:'POST', body:JSON.stringify(body)}); const d = await r.json();
+    if(d.ok){ showToast('✓ '+d.msg); if(jenis==='key') document.getElementById('impKey').value = ''; imporPengaturanMuat(); } else showToast(d.msg, true);
+  }catch(e){ showToast('Koneksi gagal', true); }
 }
 </script>
 </body>
