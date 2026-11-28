@@ -275,7 +275,10 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
     <h1>Dashboard Supervisor</h1>
     <p class="sub">Rekap 7 Salesman — Real-time</p>
     <label>Password</label>
-    <input type="password" id="passInput" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+    <div style="position:relative;margin-bottom:14px">
+      <input type="password" id="passInput" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" style="margin-bottom:0;padding-right:48px">
+      <button type="button" id="passEye" onclick="passToggle()" aria-label="Lihat password" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:20px;cursor:pointer;padding:6px 8px">👁️</button>
+    </div>
     <button class="btn-login" onclick="doLogin()">Masuk →</button>
     <div class="login-err" id="loginErr">Password salah. Coba lagi.</div>
   </div>
@@ -285,7 +288,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v74</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v75</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -296,7 +299,6 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
     <!-- TABS -->
     <div class="tabs">
       <button class="tab on"  onclick="switchTab('rekap',this)">📊 Rekap</button>
-      <button class="tab"     onclick="switchTab('mtd',this)">📈 MTD</button>
       <button class="tab"     onclick="switchTab('salesman',this)">👥 Salesman</button>
       <button class="tab"     onclick="switchTab('target',this)">🎯 Target</button>
       <button class="tab"     onclick="switchTab('impor',this)">📥 Impor</button>
@@ -468,11 +470,11 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
             onkeydown="if(event.key==='Enter') document.getElementById('newPinInput').focus()">
         </div>
         <div style="display:flex;gap:8px;align-items:stretch">
-          <input type="text" inputmode="numeric" maxlength="4" id="newPinInput"
+          <input type="text" inputmode="numeric" maxlength="6" id="newPinInput"
             style="flex:1;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;
               padding:10px 12px;color:var(--text);font-family:var(--font);font-size:14px;
               font-weight:700;outline:none;letter-spacing:4px;text-align:center"
-            placeholder="PIN (4 angka)"
+            placeholder="PIN (6 angka)"
             onkeydown="if(event.key==='Enter') tambahSalesman()">
           <button class="btn-add" style="flex-shrink:0;padding:10px 18px"
             onclick="tambahSalesman()">+ Tambah</button>
@@ -695,6 +697,11 @@ async function showDash(){
   await muatDataSalesman();   // kode & nama terbaru dari sheet SALESMAN (gagal = pakai daftar bawaan)
   loadSiklus();
   loadData();
+}
+function passToggle(){
+  const i = document.getElementById('passInput'), b = document.getElementById('passEye');
+  const lihat = i.type === 'password';
+  i.type = lihat ? 'text' : 'password'; b.textContent = lihat ? '🙈' : '👁️';
 }
 function doLogout(){ sessionStorage.removeItem('spv_pw'); location.reload(); }
 
@@ -1239,7 +1246,7 @@ function genWASpv(){
   const avgItemMTD = totECMTD > 0 ? (totItemMTD / totECMTD).toFixed(2) : '-';
   const collPct    = totODTarget > 0 ? ((totODReal/totODTarget)*100).toFixed(1)+'%' : '-';
   // Hitung OD Value langsung dari Target - Realisasi (lebih akurat)
-  const odValueCalc = totODTarget > 0 ? Math.max(0, totODTarget - totODReal) : totODValue;
+  const odValueCalc = (totODTarget > 0 || totODReal > 0) ? totODTarget - totODReal : totODValue;   // negatif = pembayaran melebihi target
   const odPct      = totODTarget > 0 ? ((odValueCalc/totODTarget)*100).toFixed(1)+'%' : '-';
   const salesHiPct = totSalesTgtDay   > 0 ? ((totSalesHi /totSalesTgtDay  )*100).toFixed(1)+'%' : '-';
   const salesMTDPct= totSalesTgtMonth > 0 ? ((totSalesMTD/totSalesTgtMonth)*100).toFixed(1)+'%' : '-';
@@ -1386,8 +1393,22 @@ function numAman(v){ const t=String(v==null?'':v).trim(); return /^\d{4}-\d{2}-\
 // target: data lama tersimpan dalam ribuan -> dikali 1000
 function targetRp(v){ const t=numAman(v); return (t>0 && t<1000000) ? t*1000 : t; }
 
-// Susun nilai per salesman dari laporannya + TOTAL (= jumlah seluruh salesman)
-function susunDataExcelSS(map, daftar){
+// Gabungkan laporan 1 salesman dalam rentang tanggal menjadi 1 baris:
+//  - nilai HARIAN dijumlahkan (Call, EC Hi, Item Hi, Sales Hi)
+//  - nilai KUMULATIF / posisi diambil dari laporan TERAKHIR (MTD, target, YTD, Ending AR, Current Debt, POD)
+function ringkasRentang(laporan){
+  const tg = r => String(r['Tanggal']||'').substring(0,10);
+  const urut = laporan.slice().sort((a,b) => tg(a) < tg(b) ? -1 : tg(a) > tg(b) ? 1 : 0);
+  const akhir = urut[urut.length-1], jml = f => urut.reduce((a,r) => a + numAman(r[f]), 0);
+  return Object.assign({}, akhir, {'EC Call Day':jml('EC Call Day'), 'EC Hi Tk':jml('EC Hi Tk'), 'Item Total Hi':jml('Item Total Hi'), 'Sales Hi Val':jml('Sales Hi Val')});
+}
+function bacaPodRow(r){
+  try{ const a = JSON.parse(String(r['POD Outlets JSON']||'[]')); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+
+// Susun nilai per salesman + TOTAL (= jumlah seluruh salesman) + daftar POD
+function susunDataExcelSS(map, daftar, targetYtd){
+  targetYtd = targetYtd || {};
   const rows = daftar.map(k=>{
     const r = map[k];
     if(!r) return {kode:k, ada:false};
@@ -1398,12 +1419,29 @@ function susunDataExcelSS(map, daftar){
       itH:numAman(r['Item Total Hi']), itM:numAman(r['Item Total MTD']),
       tM:targetRp(r['Sales Target Month']),
       sHi:numAman(r['Sales Hi Val']),  sMTD:numAman(r['Sales MTD Val']),
-      ear:ear, cd:cd, od:(ear-cd) };
+      ytdKum:numAman(r['Sales YTD Kum Val']), tytd:Number(targetYtd[k])||0,
+      ear:ear, cd:cd, od:(ear-cd),              // OD value = Ending AR - Current Debt (boleh negatif)
+      pod:bacaPodRow(r) };
   });
   rows.forEach(x=>{ if(x.ada){ x.itHEc = x.itH>0 ? x.ec : 0; x.itMEc = x.itM>0 ? x.ecM : 0; } });
-  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0};
-  rows.forEach(x=>{ if(x.ada) Object.keys(tot).forEach(f=>{ tot[f]+=x[f]; }); });
-  return {rows, tot};
+  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,ytdKum:0,tytd:0};
+  rows.forEach(x=>{
+    if(!x.ada) return;
+    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc'].forEach(f=>{ tot[f] += x[f]; });
+    if(x.tytd > 0){ tot.ytdKum += x.ytdKum; tot.tytd += x.tytd; }     // YTD hanya salesman yang punya target YTD
+  });
+  // daftar POD (urut: salesman -> jatuh tempo -> kode toko). POD manual lama (tanpa detail) tetap ikut dengan total saja.
+  const pods = [];
+  rows.forEach(x=>{
+    if(!x.ada) return;
+    x.pod.map(p=>{
+      const b = [p.b17,p.b830,p.b3160,p.b6190,p.b91360,p.b360].map(v => Number(v)||0);
+      const detail = p.src === 'args2';
+      const total = detail ? (b.reduce((a,v)=>a+v,0) || Number(p.cur)||0) : numAman(p.jumlah);   // POD manual: jumlah sudah dalam Rupiah
+      return {kode:x.kode, tokoKode:String(p.kode||''), toko:String(p.toko||''), order:String(p.order||''), due:String(p.due||''), b:b, total:total};
+    }).sort((a,c)=> (a.due < c.due ? -1 : a.due > c.due ? 1 : (a.tokoKode < c.tokoKode ? -1 : 1))).forEach(p=>pods.push(p));
+  });
+  return {rows, tot, pods};
 }
 
 // Persen & rata-rata (dihitung dari nilai barisnya; untuk TOTAL dari jumlah total)
@@ -1411,15 +1449,17 @@ function turunanSS(x){
   const bagi = (a,b)=> b>0 ? a/b : null;
   return { ecP:bagi(x.ec,x.call), ecMP:bagi(x.ecM,x.callM),
            itHAvg:bagi(x.itH,x.itHEc), itMAvg:bagi(x.itM,x.itMEc),
-           mtdP:bagi(x.sMTD,x.tM), odP:bagi(x.od,x.ear) };
+           mtdP:bagi(x.sMTD,x.tM), odP:bagi(x.od,x.ear),
+           vsYtd:(x.tytd>0 ? x.ytdKum - x.tytd : null), vsYtdP:(x.tytd>0 ? (x.ytdKum - x.tytd)/x.tytd : null) };
 }
+function tglIdn(iso){ const p = String(iso||'').split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : ''; }
 
-// Bangun workbook sesuai template: 3 tabel (Produktifitas Item & EC, Sales, OD) dalam satu sheet
+// Bangun workbook: 4 tabel dalam satu sheet (Produktifitas Item & EC, Sales, OD, POD Tidak Bayar)
 function bangunWorkbookSS(ExcelJS, c){
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EFG Digital';
   const ws = wb.addWorksheet('Laporan SS', {pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9}});
-  const n = c.rows.length;
+  const n = c.rows.length, pods = c.pods || [];
   const thin = {style:'thin', color:{argb:'FF000000'}};
   const BORDER = {top:thin, left:thin, bottom:thin, right:thin};
   const FONT = (b,sz)=>({name:'Calibri', size:sz||11, bold:!!b});
@@ -1428,7 +1468,7 @@ function bangunWorkbookSS(ExcelJS, c){
   // Rupiah ditampilkan tanpa 3 angka di belakang (160.520.000 -> 160.520); nilai negatif tetap negatif
   const rb = v => (v===null || v===undefined || v==='') ? null : Math.round(v/1000);
 
-  [12,34,16,14.4,16,13,13,10,12,10,13,13].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });  // A..L (sesuai template)
+  [12,34,16,14.4,16,13,13,12,12,10,13,13,12,12,12,14].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });   // A..P
 
   function judul(r, teks, sampaiKol){
     ws.mergeCells(r,1,r,sampaiKol);
@@ -1441,7 +1481,7 @@ function bangunWorkbookSS(ExcelJS, c){
     a.value = 'Hari/Tgl'; a.font = FONT(true);
     b.value = ': '+c.tglS; b.font = FONT(true);
   }
-  function header(r, kolom){
+  function header(r, kolom, gabungF){
     kolom.forEach((h,i)=>{ const ce = ws.getCell(r,i+1); ce.value = h; ce.font = FONT(true); ce.alignment = CEN; ce.border = BORDER; });
     ws.getRow(r).height = 22;
   }
@@ -1453,7 +1493,7 @@ function bangunWorkbookSS(ExcelJS, c){
   }
   function blokSS(r1, r2){          // kolom SS digabung vertikal
     for(let r=r1; r<=r2; r++){ ws.getCell(r,1).border = BORDER; }
-    ws.mergeCells(r1,1,r2,1);
+    if(r2 > r1) ws.mergeCells(r1,1,r2,1);
     const ce = ws.getCell(r1,1); ce.value = c.ss; ce.font = FONT(true); ce.alignment = CEN;
   }
   function kosong(r, dari, sampai){ for(let k=dari;k<=sampai;k++) isi(r,k,null); }
@@ -1480,20 +1520,22 @@ function bangunWorkbookSS(ExcelJS, c){
     isi(t1,11,t.itHAvg,AVG,true); isi(t1,12,t.itMAvg,AVG,true); }
   blokSS(d1, d1+n-1);
 
-  /* ===== TABEL 2: SALES ===== */
+  /* ===== TABEL 2: SALES (+ vs Target YTD) ===== */
   const j2 = t1+2, d2 = j2+3, t2 = d2+n;
   judul(j2, 'LAPORAN SALES SS '+c.ss, 2);
   hariTgl(j2+1);
-  header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%']);
+  header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%','vs Target YTD','%']);
   c.rows.forEach((x,i)=>{
     const r = d2+i; identitas(r,x);
     if(x.ada){ const t = turunanSS(x);
       isi(r,5,x.tM ? rb(x.tM) : null,NUM); isi(r,6,rb(x.sHi),NUM); isi(r,7,rb(x.sMTD),NUM); isi(r,8,t.mtdP,PCT);
-    } else { kosong(r,5,8); }
+      isi(r,9,t.vsYtd===null ? null : rb(t.vsYtd),NUM); isi(r,10,t.vsYtdP,PCT);
+    } else { kosong(r,5,10); }
   });
   barisTotal(t2);
   { const T = c.tot, t = turunanSS(T);
-    isi(t2,5,rb(T.tM),NUM,true); isi(t2,6,rb(T.sHi),NUM,true); isi(t2,7,rb(T.sMTD),NUM,true); isi(t2,8,t.mtdP,PCT,true); }
+    isi(t2,5,rb(T.tM),NUM,true); isi(t2,6,rb(T.sHi),NUM,true); isi(t2,7,rb(T.sMTD),NUM,true); isi(t2,8,t.mtdP,PCT,true);
+    isi(t2,9,t.vsYtd===null ? null : rb(t.vsYtd),NUM,true); isi(t2,10,t.vsYtdP,PCT,true); }
   blokSS(d2, d2+n-1);
 
   /* ===== TABEL 3: OD ===== */
@@ -1511,6 +1553,29 @@ function bangunWorkbookSS(ExcelJS, c){
   { const T = c.tot, t = turunanSS(T);
     isi(t3,5,rb(T.ear),NUM,true); isi(t3,6,rb(T.cd),NUM,true); isi(t3,7,rb(T.od),NUM,true); isi(t3,8,t.odP,PCT,true); }
   blokSS(d3, d3+n-1);
+
+  /* ===== TABEL 4: POD TIDAK BAYAR (dari ARGS2 / isian salesman) ===== */
+  const j4 = t3+2, d4 = j4+3, m = Math.max(pods.length, 1), t4 = d4+m;
+  judul(j4, 'LAPORAN POD TIDAK BAYAR SS '+c.ss, 2);
+  hariTgl(j4+1);
+  header(j4+2, ['SS','NAMA SLM','SIKLUS','KODE','CODE TOKO','NAMA TOKO','','ORDER DATE','DUE DATE','1-7','8-30','31-60','61-90','91-360','>360','TOTAL']);
+  ws.mergeCells(j4+2,6,j4+2,7);
+  if(pods.length){
+    pods.forEach((p,i)=>{
+      const r = d4+i;
+      isi(r,2,c.nama[p.kode]||p.kode); isi(r,3,c.siklus); isi(r,4,p.kode);
+      isi(r,5,p.tokoKode||null); isi(r,6,p.toko); isi(r,7,null); ws.mergeCells(r,6,r,7);
+      isi(r,8,tglIdn(p.order)||null); isi(r,9,tglIdn(p.due)||null);
+      p.b.forEach((v,k)=>{ isi(r,10+k, v ? rb(v) : null, NUM); });
+      isi(r,16,rb(p.total),NUM);
+    });
+  } else {
+    isi(d4,2,'Tidak ada outlet tidak bayar'); kosong(d4,3,16); ws.mergeCells(d4,2,d4,16);
+  }
+  isi(t4,2,'TOTAL',null,true); kosong(t4,3,9); ws.getCell(t4,1).border = BORDER;
+  for(let k=0;k<6;k++){ const sum = pods.reduce((a,p)=>a+p.b[k],0); isi(t4,10+k, sum ? rb(sum) : null, NUM, true); }
+  isi(t4,16, rb(pods.reduce((a,p)=>a+p.total,0)), NUM, true);
+  blokSS(d4, d4+m-1);
 
   return wb;
 }
@@ -1552,33 +1617,47 @@ async function muatExcelJS(){
 
 async function genExcelSS(){
   try{
-    // tanggal berjalan: tanggal di filter, kalau kosong = hari ini
+    // rentang tanggal mengikuti filter di layar: "Tanggal Spesifik" = 1 hari, "Rentang" = dari-sampai
     const now = new Date();
     const hariIni = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
-    const tgl = document.getElementById('filterDate').value || hariIni;
-    const dt  = new Date(tgl+'T00:00:00');
-    const tglS = HARI[dt.getDay()]+', '+dt.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+    let dari, sampai;
+    if(filterMode === 'rentang'){
+      dari = document.getElementById('filterDari').value; sampai = document.getElementById('filterSampai').value;
+      if(!dari || !sampai){ showToast('Isi tanggal dari dan sampai dulu', true); return; }
+      if(dari > sampai){ showToast('Tanggal dari tidak boleh lebih besar dari sampai', true); return; }
+    } else { dari = sampai = (document.getElementById('filterDate').value || hariIni); }
 
-    // laporan pada tanggal yang dipilih (tanggal lama pun bisa)
-    const data = allDataCache.filter(r => (r['Tanggal']||'').substring(0,10) === tgl);
-    if(!data.length){ showToast('Belum ada laporan tanggal '+tgl+' — pilih tanggalnya lalu tekan Tampilkan dulu', true); return; }
-    // siklus = siklus yang mencakup tanggal tsb
-    const sik = siklusUntukTanggal(tgl) || siklusTerbanyak(data) || String(siklusAktif||'').trim();
+    const data = allDataCache.filter(r => { const t = (r['Tanggal']||'').substring(0,10); return t >= dari && t <= sampai; });
+    if(!data.length){ showToast('Belum ada laporan '+(dari===sampai ? 'tanggal '+dari : dari+' s/d '+sampai)+' — pilih tanggalnya lalu tekan Tampilkan dulu', true); return; }
+
+    const fTgl = iso => { const d = new Date(iso+'T00:00:00'); return d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}); };
+    const tglS = dari === sampai ? HARI[new Date(dari+'T00:00:00').getDay()]+', '+fTgl(dari) : fTgl(dari)+' s/d '+fTgl(sampai);
+    const sik = siklusUntukTanggal(sampai) || siklusTerbanyak(data) || String(siklusAktif||'').trim();
+
+    // 1 baris per salesman: harian dijumlahkan, kumulatif dari laporan terakhir dalam rentang
+    const perKode = {};
+    data.forEach(r => { const k = String(r['Kode Salesman']||'').trim().toUpperCase(); (perKode[k] = perKode[k] || []).push(r); });
+    const map = {}; Object.keys(perKode).forEach(k => { map[k] = ringkasRentang(perKode[k]); });
+
+    // target YTD kumulatif per salesman (untuk kolom "vs Target YTD")
+    const targetYtd = {};
+    try{
+      const rt = await fetch(GAS_URL+'?action=get_all_targets&siklus='+encodeURIComponent(sik)); const dt = await rt.json();
+      (dt.targets||[]).forEach(t => { const v = Number(t.target_ytd_kum)||0; if(v > 0) targetYtd[String(t.kode).trim().toUpperCase()] = v; });
+    }catch(e){}
 
     const daftar = daftarUrutanExcel();
     const namaMap = {}; daftar.forEach(k => { namaMap[k] = namaSlmExcel(k); });
-    const {rows, tot} = susunDataExcelSS(latestPerKode(data), daftar);
+    const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetYtd);
 
     showToast('Menyiapkan file Excel...');
     await muatExcelJS();
-    const wb  = bangunWorkbookSS(window.ExcelJS, {
-      rows, tot, nama:namaMap, ss:String(SS_NAMA).toUpperCase(),
-      siklus:sik, tglS });
+    const wb  = bangunWorkbookSS(window.ExcelJS, {rows, tot, pods, nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS});
     const buf  = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'Laporan_SS_'+String(SS_NAMA).toUpperCase()+'_'+tgl+'.xlsx';
+    a.download = 'Laporan_SS_'+String(SS_NAMA).toUpperCase()+'_'+(dari===sampai ? dari : dari+'_sd_'+sampai)+'.xlsx';
     document.body.appendChild(a); a.click();
     setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     showToast('✓ Excel dibuat — cek folder Download');
@@ -1682,6 +1761,7 @@ function latestPerKode(data){
 }
 function parseN(s){
   var str = String(s||'').trim();
+  var neg = /^[-\u2212]/.test(str);          // angka negatif (mis. OD Value -4.840)
   // Hapus karakter non-numerik kecuali titik dan koma
   str = str.replace(/[^0-9.,]/g,'');
   // Format Indonesia: titik = pemisah ribuan, koma = desimal
@@ -1696,7 +1776,8 @@ function parseN(s){
     }
   }
   str = str.replace(/,/g,'.');
-  return parseFloat(str)||0;
+  var hasil = parseFloat(str)||0;
+  return (neg && hasil) ? -hasil : hasil;
 }
 function fmtAngka(n){ return Math.round(n).toLocaleString('id-ID'); }
 function fmtRp(v){ const n=parseN(v); return n?'Rp '+fmtAngka(n):''; }
@@ -2012,7 +2093,7 @@ function renderSalesmanList(list, nama){
       // PIN
       '<div style="display:flex;align-items:center;gap:6px">'+
         '<span style="'+lbl+'">PIN</span>'+
-        '<input type="text" inputmode="numeric" maxlength="4" id="pin_'+k+'" placeholder="PIN baru (4 angka)" style="'+inp+';letter-spacing:3px">'+
+        '<input type="text" inputmode="numeric" maxlength="6" id="pin_'+k+'" placeholder="PIN baru (6 angka)" style="'+inp+';letter-spacing:3px">'+
         btn('245,158,11','var(--orange)','🔑 Reset PIN','resetPinSalesman',k)+
       '</div>'+
     '</div>';
@@ -2032,7 +2113,7 @@ function tambahSalesman(){
   var nama = (namaIn ? namaIn.value : '').trim();
   var pin  = (pinInput.value||'').trim();
   if(!kode){ showToast('Isi kode salesman dulu',true); return; }
-  if(pin.length!==4||isNaN(pin)){ showToast('PIN harus 4 angka',true); return; }
+  if(!/^\d{6}$/.test(pin)){ showToast('PIN harus 6 angka',true); return; }
 
   fetch(GAS_URL,{method:'POST',body:JSON.stringify({
     action:'add_salesman', password:pw, kode:kode, pin:pin, nama:nama
@@ -2064,7 +2145,7 @@ function hapusSalesman(kode){
 function resetPinSalesman(kode){
   var pinEl = document.getElementById('pin_'+kode);
   var pin   = (pinEl ? pinEl.value : '').trim();
-  if(pin.length!==4||isNaN(pin)){ showToast('PIN harus 4 angka',true); return; }
+  if(!/^\d{6}$/.test(pin)){ showToast('PIN harus 6 angka',true); return; }
   if(!confirm('Reset PIN salesman '+kode+' ke '+pin+'?')) return;
   fetch(GAS_URL,{method:'POST',body:JSON.stringify({
     action:'reset_pin', password:pw, kode:kode, pin_baru:pin
@@ -2298,6 +2379,118 @@ var ImporCore = (function(){
     return {jenis:j, tgl:/^\d{4}-\d{2}-\d{2}$/.test(data.tanggal||'') ? data.tanggal : '', found:found, anon:anon};
   }
 
+
+  // ================================================================
+  // ARGS2 — AR Aging Schedule DETAIL BY INVOICE (per salesman, per toko, per invoice)
+  // Dibaca berdasarkan POSISI KOLOM di PDF (Code | Name | Address | Phone | Order | Due | Invoice | ... | Current | 1-7 | 8-30 | 31-60 | 61-90 | 91-360 | >360 | Remark)
+  // ================================================================
+  var BLN = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  function tglArgs(s){
+    var m = String(s).match(/^(\d{2})\/([A-Za-z]{3})\/(\d{4})$/);
+    return (m && BLN[m[2]]) ? m[3]+'-'+String(BLN[m[2]]).padStart(2,'0')+'-'+m[1] : '';
+  }
+  function numArgs(s){ var t = String(s).replace(/,/g,'').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; }
+
+  // kelompokkan item teks 1 halaman menjadi baris: [{items:[[x,teks,lebar],...]}] dari atas ke bawah
+  function kelompokBaris(items){
+    var g = [];
+    items.forEach(function(it){
+      if(!String(it.str).trim()) return;
+      var y = Math.round(it.transform[5]), r = g.find(function(r){ return Math.abs(r.y-y) <= 3; });
+      if(!r){ r = {y:y, items:[]}; g.push(r); }
+      r.items.push([Math.round(it.transform[4]), String(it.str).trim(), it.width||0]);
+    });
+    return g.sort(function(a,b){ return b.y-a.y; }).map(function(r){ return {items:r.items.sort(function(a,b){ return a[0]-b[0]; })}; });
+  }
+
+  function parseArgs2(lines, kode){
+    var res = {ada:false, nama:'', asOf:'', cetak:'', rows:[], sub:null, dilewati:0};
+    var cur = null, xAddr = 132, xNum = 560, xOrderRef = 269;
+    lines.forEach(function(L){
+      var it = L.items;
+      // alamat panjang kadang menempel dengan tanggal order dalam 1 teks -> pisahkan
+      if(it.some(function(i){ return !tglArgs(i[1]) && /\s\d{2}\/[A-Za-z]{3}\/\d{4}$/.test(i[1]); })){
+        var it2 = [];
+        it.forEach(function(i){
+          var m = i[1].match(/^(.*\S)\s+(\d{2}\/[A-Za-z]{3}\/\d{4})$/);
+          if(m && tglArgs(m[2]) && !tglArgs(i[1])){ it2.push([i[0], m[1], i[2]]); it2.push([Math.max(i[0]+1, xOrderRef), m[2], 0]); }
+          else it2.push(i);
+        });
+        it = it2.sort(function(a,b){ return a[0]-b[0]; });
+      }
+      var txt = it.map(function(i){ return i[1]; }).join(' ').trim();
+      it.forEach(function(i){
+        if(/^\d{1,2}\/\d{1,2}\/20\d{2}$/.test(i[1]) && !res.cetak){ var p = i[1].split('/'); res.cetak = p[2]+'-'+p[0].padStart(2,'0')+'-'+p[1].padStart(2,'0'); }
+        if(/^20\d{2}-\d{2}-\d{2}$/.test(i[1]) && !res.asOf) res.asOf = i[1];
+      });
+      var h = txt.match(/^(S\d{3})\s*-\s*(.*)$/i);
+      if(h){ cur = h[1].toUpperCase(); if(cur === kode){ res.ada = true; res.nama = h[2].trim(); } return; }
+      if(/Route\s+Code\s+Name/i.test(txt)){ it.forEach(function(i){ if(i[1]==='Address') xAddr = i[0]; }); return; }
+      if(cur !== kode) return;
+      if(/^Sub\s*Total\s*By\s*Salesman/i.test(txt)){
+        var nn = it.map(function(i){ return numArgs(i[1]); }).filter(function(n){ return !isNaN(n); });
+        if(nn.length >= 8) res.sub = nn.slice(-8); return;
+      }
+      var dts = it.filter(function(i){ return tglArgs(i[1]); });
+      if(dts.length < 2) return;
+      xOrderRef = dts[0][0] >= 250 ? dts[0][0] : xOrderRef;
+      var xOrder = dts[0][0], kodeToko = '', nama = [], alamat = [], telp = '';
+      it.forEach(function(i){
+        if(i[0] >= xOrder - 2) return;
+        var s = i[1], x = i[0];
+        if(x < 35) return;                                         // kolom Route (mis. S01911)
+        if(!kodeToko && /^\d+$/.test(s) && x < 70){ kodeToko = s; return; }
+        if(x < xAddr - 3) nama.push(s);
+        else if(/^\d{1,16}$/.test(s) && x >= xAddr + 60) telp = s;
+        else alamat.push(s);
+      });
+      var nums = it.filter(function(i){ return i[0] >= xNum; }).map(function(i){ return numArgs(i[1]); }).filter(function(n){ return !isNaN(n); });
+      if(!kodeToko || nums.length !== 7){ res.dilewati++; return; }
+      var invoice = it.filter(function(i){ return i[0] > xOrder + 60 && i[0] < xOrder + 120 && /^\d+$/.test(i[1]); }).map(function(i){ return i[1]; })[0] || '';
+      var remark = it.filter(function(i){ return i[0] >= 930 && isNaN(numArgs(i[1])); }).map(function(i){ return i[1]; }).join(' ');
+      res.rows.push({kode:kodeToko, nama:nama.join(' '), alamat:alamat.join(' '), telp:telp, order:tglArgs(dts[0][1]), due:tglArgs(dts[1][1]),
+                     invoice:invoice, remark:remark, cur:nums[0], b:nums.slice(1)});
+    });
+    return res;
+  }
+
+  // pilih invoice yang masih menjadi tagihan: jatuh tempo & belum dibayar (nilai overdue > 0).
+  // NKR / credit note (nilai negatif) tidak ikut. sertakanCurrent=true: ikut yang belum jatuh tempo.
+  function podDariArgs2(res, opt){
+    opt = opt || {};
+    return res.rows.filter(function(r){
+      if(/NKR|CREDIT/i.test(r.remark)) return false;
+      var od = r.b.reduce(function(a,b){ return a+b; }, 0);
+      return od > 0 || (opt.sertakanCurrent && r.cur > 0);
+    }).map(function(r){
+      var od = r.b.reduce(function(a,b){ return a+b; }, 0);
+      return Object.assign({}, r, {total: od > 0 ? od : r.cur});
+    });
+  }
+
+  async function pdfReadItems(f){
+    await pastikanLib('pdf');
+    if(!workerUrl){
+      var w = await (await fetch(LIB.pdfWorker)).text();
+      workerUrl = URL.createObjectURL(new Blob([w], {type:'text/javascript'}));
+    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+    var pdf = await pdfjsLib.getDocument({data: await f.arrayBuffer()}).promise, lines = [];
+    for(var p=1; p<=pdf.numPages; p++){
+      var tc = await (await pdf.getPage(p)).getTextContent();
+      kelompokBaris(tc.items).forEach(function(l){ lines.push(l); });
+    }
+    return lines;
+  }
+  async function bacaArgs2(f, kode){
+    if(((f.name.split('.').pop()||'').toLowerCase()) !== 'pdf') throw new Error('ARGS2 harus berupa file PDF');
+    var lines = await pdfReadItems(f);
+    if(!lines.length) throw new Error('PDF tidak berisi teks (hasil scan belum didukung)');
+    if(!lines.some(function(l){ return /AR\s*AGING\s*SCHEDULE\s*DETAIL\s*BY\s*INVOICE/i.test(l.items.map(function(i){ return i[1]; }).join(' ')); }))
+      throw new Error('Ini bukan laporan ARGS2 (AR Aging Schedule Detail By Invoice)');
+    return parseArgs2(lines, kode);
+  }
+
   async function bacaFile(f, sel, ctx){
     var e = (f.name.split('.').pop()||'').toLowerCase();
     if(['xls','xlsx','xlsm','csv'].indexOf(e)>=0){
@@ -2355,7 +2548,7 @@ var ImporCore = (function(){
   function sumberDari(batch){ return ['ar','rps','exc'].filter(function(j){ return batch[j]; }).join(','); }
   function tanggalDari(batch){ var t = ''; ['ar','rps','exc'].forEach(function(j){ if(!t && batch[j] && batch[j].tgl) t = batch[j].tgl; }); return t; }
 
-  return {bacaFoto:bacaFoto, buatPrompt:buatPrompt, bacaBanyak:bacaBanyak, bacaFile:bacaFile, gabungkan:gabungkan, sumberDari:sumberDari, tanggalDari:tanggalDari,
+  return {parseArgs2:parseArgs2, podDariArgs2:podDariArgs2, bacaArgs2:bacaArgs2, kelompokBaris:kelompokBaris, tglArgs:tglArgs, bacaFoto:bacaFoto, buatPrompt:buatPrompt, bacaBanyak:bacaBanyak, bacaFile:bacaFile, gabungkan:gabungkan, sumberDari:sumberDari, tanggalDari:tanggalDari,
           parseAr:parseAr, parseRps:parseRps, parseExc:parseExc, parseSalesBook:parseSalesBook, detectDate:detectDate, fromLines:fromLines, LABEL:LABEL};
 })();
 
