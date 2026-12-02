@@ -288,7 +288,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v76</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v77</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -582,32 +582,16 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
         <div class="fld">
           <label>Sales Target Month (Rp)</label>
           <input type="number" id="tgt_sales_month" placeholder="cth: 500000000">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Target MTD Kum = Historis + akumulasi Target Month dari sheet</div>
-        </div>
-        <div class="fld">
-          <label>Target MTD Kum Historis (Rp)</label>
-          <input type="number" id="tgt_mtd_kum_historis" placeholder="cth: 2154672000">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Total Target Month bulan-bulan sebelum sistem (diisi sekali)</div>
         </div>
         <div class="fld">
           <label>Target YTD Bulan Ini (Rp)</label>
           <input type="number" id="tgt_ytd_bulan" placeholder="cth: 500000000">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Target bulan ini → Target YTD Kum = kolom J + kolom I otomatis</div>
-        </div>
-        <div class="fld">
-          <label>Target YTD Historis / Kolom J (Rp)</label>
-          <input type="number" id="tgt_growth_ytd" placeholder="cth: 2616095223">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Akumulasi target YTD bulan-bulan sebelumnya (diisi sekali per tahun)</div>
+          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Target YTD untuk bulan / siklus ini</div>
         </div>
         <div class="fld" style="margin-bottom:0">
-          <label>Growth YTD Kum Historis (Rp)</label>
-          <input type="number" id="tgt_ytd_kum_historis" placeholder="cth: 3125452607">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Total actual sales bulan-bulan SEBELUM sistem dipakai (diisi sekali)</div>
-        </div>
-        <div class="fld" style="margin-bottom:0;margin-top:8px">
-          <label>Bulan Mulai Laporan (yyyy-MM)</label>
-          <input type="text" id="tgt_bulan_mulai" placeholder="cth: 2026-04" maxlength="7">
-          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Bulan pertama di DATA_LAPORAN — akumulasi Growth YTD Kum dimulai dari bulan ini</div>
+          <label>Target AOP (Rp)</label>
+          <input type="number" id="tgt_aop" placeholder="cth: 6000000000">
+          <div style="font-size:10px;color:var(--muted2);margin-top:3px">Target AOP (Annual Operating Plan) salesman</div>
         </div>
         <!-- Preview Target Day -->
         <div id="tgtPreviewDay" style="display:none;background:rgba(245,158,11,.07);
@@ -1418,8 +1402,7 @@ function bacaPodRow(r){
 }
 
 // Susun nilai per salesman + TOTAL (= jumlah seluruh salesman) + daftar POD
-function susunDataExcelSS(map, daftar, targetYtd, podExtra){
-  targetYtd = targetYtd || {};
+function susunDataExcelSS(map, daftar, _tidakDipakai, podExtra){
   const rows = daftar.map(k=>{
     const r = map[k];
     if(!r) return {kode:k, ada:false};
@@ -1430,17 +1413,15 @@ function susunDataExcelSS(map, daftar, targetYtd, podExtra){
       itH:numAman(r['Item Total Hi']), itM:numAman(r['Item Total MTD']),
       tM:targetRp(r['Sales Target Month']),
       sHi:numAman(r['Sales Hi Val']),  sMTD:numAman(r['Sales MTD Val']),
-      ytdKum:numAman(r['Sales YTD Kum Val']), tytd:Number(targetYtd[k])||0,
       ear:ear, cd:cd, od:(ear-cd), odAda:!r._tanpaOd,     // OD value = Ending AR - Current Debt (boleh negatif); odAda=false -> sel OD dikosongkan
       pod:bacaPodRow(r) };
   });
   rows.forEach(x=>{ if(x.ada){ x.itHEc = x.itH>0 ? x.ec : 0; x.itMEc = x.itM>0 ? x.ecM : 0; } });
-  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,ytdKum:0,tytd:0,odN:0};
+  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0};
   rows.forEach(x=>{
     if(!x.ada) return;
     ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc'].forEach(f=>{ tot[f] += x[f]; });
     if(x.odAda) tot.odN++;
-    if(x.tytd > 0){ tot.ytdKum += x.ytdKum; tot.tytd += x.tytd; }     // YTD hanya salesman yang punya target YTD
   });
   // daftar POD (urut: salesman -> jatuh tempo -> kode toko). POD manual lama (tanpa detail) tetap ikut dengan total saja.
   const pods = [];
@@ -1461,8 +1442,7 @@ function turunanSS(x){
   const bagi = (a,b)=> b>0 ? a/b : null;
   return { ecP:bagi(x.ec,x.call), ecMP:bagi(x.ecM,x.callM),
            itHAvg:bagi(x.itH,x.itHEc), itMAvg:bagi(x.itM,x.itMEc),
-           mtdP:bagi(x.sMTD,x.tM), odP:bagi(x.od,x.ear),
-           vsYtd:(x.tytd>0 ? x.ytdKum - x.tytd : null), vsYtdP:(x.tytd>0 ? (x.ytdKum - x.tytd)/x.tytd : null) };
+           mtdP:bagi(x.sMTD,x.tM), odP:bagi(x.od,x.ear) };
 }
 function tglIdn(iso){ const p = String(iso||'').split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : ''; }
 
@@ -1472,7 +1452,7 @@ function bangunWorkbookSS(ExcelJS, c){
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EFG Digital';
   const ws = wb.addWorksheet(c.sheetName || 'Laporan SS', {pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9}});
-  const n = c.rows.length, pods = c.pods || [], ytd = c.kolomYtd !== false;
+  const n = c.rows.length, pods = c.pods || [];
   const HITAM = {argb:'FF000000'};
   const thin = {style:'thin', color:HITAM};
   const BORDER = {top:thin, left:thin, bottom:thin, right:thin};
@@ -1551,22 +1531,21 @@ function bangunWorkbookSS(ExcelJS, c){
 
   /* ===== TABEL 2: SALES (+ vs Target YTD bila ada) ===== */
   const j2 = c._t1+2, d2 = j2+3, t2 = d2+n;
-  { const P = PAL.t2, L = ytd ? 10 : 8;
+  { const P = PAL.t2, L = 8;
     judul(j2, 'LAPORAN SALES SS '+c.ss, 2, P);
     hariTgl(j2+1);
-    header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%'].concat(ytd ? ['vs Target YTD','%'] : []), P);
+    header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%'], P);
     c.rows.forEach((x,i)=>{
       const r = d2+i; identitas(r,x);
       if(x.ada){ const t = turunanSS(x);
         isi(r,5,x.tM ? rb(x.tM) : null,NUM); isi(r,6,rb(x.sHi),NUM); isi(r,7,rb(x.sMTD),NUM); isi(r,8,t.mtdP,PCT);
-        if(ytd){ isi(r,9,t.vsYtd===null ? null : rb(t.vsYtd),NUM); isi(r,10,t.vsYtdP,PCT); }
       } else { kosong(r,5,L); }
       warnaBaris(r,2,L,band(i,P));
     });
     barisTotal(t2);
     { const T = c.tot, t = turunanSS(T);
       isi(t2,5,rb(T.tM),NUM,true); isi(t2,6,rb(T.sHi),NUM,true); isi(t2,7,rb(T.sMTD),NUM,true); isi(t2,8,t.mtdP,PCT,true);
-      if(ytd){ isi(t2,9,t.vsYtd===null ? null : rb(t.vsYtd),NUM,true); isi(t2,10,t.vsYtdP,PCT,true); } }
+    }
     warnaBaris(t2,1,L,P.total);
     blokSS(d2, d2+n-1, P);
   }
@@ -1681,16 +1660,9 @@ async function genExcelSS(){
     data.forEach(r => { const k = String(r['Kode Salesman']||'').trim().toUpperCase(); (perKode[k] = perKode[k] || []).push(r); });
     const map = {}; Object.keys(perKode).forEach(k => { map[k] = ringkasRentang(perKode[k]); });
 
-    // target YTD kumulatif per salesman (untuk kolom "vs Target YTD")
-    const targetYtd = {};
-    try{
-      const rt = await fetch(GAS_URL+'?action=get_all_targets&siklus='+encodeURIComponent(sik)); const dt = await rt.json();
-      (dt.targets||[]).forEach(t => { const v = Number(t.target_ytd_kum)||0; if(v > 0) targetYtd[String(t.kode).trim().toUpperCase()] = v; });
-    }catch(e){}
-
     const daftar = daftarUrutanExcel();
     const namaMap = {}; daftar.forEach(k => { namaMap[k] = namaSlmExcel(k); });
-    const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetYtd);
+    const {rows, tot, pods} = susunDataExcelSS(map, daftar);
 
     showToast('Menyiapkan file Excel...');
     await muatExcelJS();
@@ -1899,14 +1871,8 @@ function selectTgtKode(k, btn){
     document.getElementById('tgt_sales_month').value = existing.sales_tgt_month || '';
     document.getElementById('tgt_hari').value        = existing.sales_hari_siklus || '';
     document.getElementById('tgt_ytd_bulan').value   = existing.ytd_bulan_target || '';
-    var elG = document.getElementById('tgt_growth_ytd');
-    if(elG) elG.value = existing.growth_ytd_target || '';
-    var elH = document.getElementById('tgt_ytd_kum_historis');
-    if(elH) elH.value = existing.ytd_kum_historis || '';
-    var elBM = document.getElementById('tgt_bulan_mulai');
-    if(elBM) elBM.value = existing.bulan_mulai_laporan || '';
-    var elMH = document.getElementById('tgt_mtd_kum_historis');
-    if(elMH) elMH.value = existing.mtd_kum_historis || '';
+    var elA = document.getElementById('tgt_aop');
+    if(elA) elA.value = existing.target_aop || '';
     previewTargetDay();
   } else {
     document.getElementById('tgt_ec').value          = '26';
@@ -1914,14 +1880,8 @@ function selectTgtKode(k, btn){
     document.getElementById('tgt_sales_month').value = '';
     document.getElementById('tgt_hari').value        = '';
     document.getElementById('tgt_ytd_bulan').value   = '';
-    var elG2 = document.getElementById('tgt_growth_ytd');
-    if(elG2) elG2.value = '';
-    var elH2 = document.getElementById('tgt_ytd_kum_historis');
-    if(elH2) elH2.value = '';
-    var elBM2 = document.getElementById('tgt_bulan_mulai');
-    if(elBM2) elBM2.value = '';
-    var elMH2 = document.getElementById('tgt_mtd_kum_historis');
-    if(elMH2) elMH2.value = '';
+    var elA2 = document.getElementById('tgt_aop');
+    if(elA2) elA2.value = '';
     document.getElementById('tgtPreviewDay').style.display = 'none';
   }
 }
@@ -1957,20 +1917,14 @@ async function saveTarget(){
 
   try{
     const ytdBulan    = parseFloat(document.getElementById('tgt_ytd_bulan')?.value||0)||0;
-    const growthYTD   = parseFloat(document.getElementById('tgt_growth_ytd')?.value||0)||0;
-    const ytdHistoris  = parseFloat(document.getElementById('tgt_ytd_kum_historis')?.value||0)||0;
-    const mtdHistoris  = parseFloat(document.getElementById('tgt_mtd_kum_historis')?.value||0)||0;
-    const bulanMulai   = (document.getElementById('tgt_bulan_mulai')?.value||'').trim();
+    const aop         = parseFloat(document.getElementById('tgt_aop')?.value||0)||0;
     const payload = {
       action:'set_target', password:pw, siklus:siklusAktif,
       kode_salesman:selectedTgtKode,
       ec_target: ec||26, item_target: item||8,
       sales_tgt_month: month, sales_hari_siklus: hari,
       ytd_bulan_target:    ytdBulan||'',
-      growth_ytd_target:   growthYTD||'',
-      ytd_kum_historis:    ytdHistoris||'',
-      mtd_kum_historis:    mtdHistoris||'',
-      bulan_mulai_laporan: bulanMulai||''
+      target_aop:          aop||''
     };
     const r = await fetch(GAS_URL,{method:'POST',body:JSON.stringify(payload)});
     const d = await r.json();
@@ -2011,18 +1965,18 @@ function renderTargetList(targets){
   const table = document.createElement('div');
   table.style.cssText = 'background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden';
 
-  table.innerHTML = `<div style="display:grid;grid-template-columns:52px 1fr 80px 50px;
+  table.innerHTML = `<div style="display:grid;grid-template-columns:52px 1fr 104px 40px;
     padding:9px 14px;background:var(--card2);border-bottom:1px solid var(--border)">
     <span style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase">Kode</span>
     <span style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase">Target Month</span>
-    <span style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase">MTD Kum</span>
+    <span style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase">Target AOP</span>
     <span style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;text-align:center">Hari</span>
   </div>`;
 
   KODE.forEach(k => {
     const t = tMap[k];
     const row = document.createElement('div');
-    row.style.cssText = 'display:grid;grid-template-columns:52px 1fr 80px 50px;padding:10px 14px;border-bottom:1px dashed var(--border);cursor:pointer;transition:background .15s';
+    row.style.cssText = 'display:grid;grid-template-columns:52px 1fr 104px 40px;padding:10px 14px;border-bottom:1px dashed var(--border);cursor:pointer;transition:background .15s';
     row.onmouseenter = () => row.style.background='var(--card2)';
     row.onmouseleave = () => row.style.background='';
     row.onclick = () => {
@@ -2036,7 +1990,7 @@ function renderTargetList(targets){
           <div style="font-size:11px;font-weight:700;color:var(--text)">Rp ${fmtAngka(t.sales_tgt_month||0)}</div>
           <div style="font-size:9px;color:var(--muted2)">EC:${t.ec_target||26} | Item:${t.item_target||8}</div>
         </div>
-        <span style="font-size:10px;font-weight:600;color:var(--orange)">Rp ${fmtAngka(t.mtd_kum_target||0)}</span>
+        <span style="font-size:10px;font-weight:600;color:var(--orange)">Rp ${fmtAngka(t.target_aop||0)}</span>
         <span style="font-size:11px;text-align:center;color:var(--accent);font-weight:700">${t.sales_hari_siklus||'-'}</span>`;
     } else {
       row.innerHTML = `
@@ -2853,7 +2807,7 @@ async function genExcelImpor(){
     const {rows, tot, pods} = susunDataExcelSS(map, daftar, {}, podExtra);
     await muatExcelJS();
     const wb = bangunWorkbookSS(window.ExcelJS, {rows, tot, pods, nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS:teksTanggalExcel(dari,sampai),
-      kolomYtd:false, sumber:'file impor supervisor', sheetName:'Laporan Impor SS'});
+      sumber:'file impor supervisor', sheetName:'Laporan Impor SS'});
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
