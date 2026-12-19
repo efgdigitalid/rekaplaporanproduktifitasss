@@ -281,6 +281,11 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
     </div>
     <button class="btn-login" onclick="doLogin()">Masuk →</button>
     <div class="login-err" id="loginErr">Password salah. Coba lagi.</div>
+    <div style="text-align:center;margin-top:14px"><a href="#" onclick="lupaPasswordToggle(event)" style="font-size:12px;color:var(--accent);font-weight:600;text-decoration:none">Lupa password?</a></div>
+    <div id="lupaPassBox" style="display:none;margin-top:10px;padding:12px;border-radius:10px;background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.25);font-size:11px;line-height:1.7;color:#334155;text-align:left">
+      Password supervisor tersimpan di <strong>Apps Script</strong> (baris <code>SUPERVISOR_PASS</code> di Code.gs).<br>
+      Cara menggantinya: buka Apps Script, ubah nilai <code>SUPERVISOR_PASS</code>, klik Simpan, lalu <strong>Deploy → Manage deployments → ikon pensil → New version → Deploy</strong>. Password baru langsung berlaku.
+    </div>
   </div>
 </div>
 
@@ -288,7 +293,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v78</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v79</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -302,7 +307,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
       <button class="tab"     onclick="switchTab('salesman',this)">👥 Salesman</button>
       <button class="tab"     onclick="switchTab('target',this)">🎯 Target</button>
       <button class="tab"     onclick="switchTab('impor',this)">📥 Impor</button>
-      <button class="tab"     onclick="switchTab('collection',this)">💵 Collection</button>
+      <button class="tab"     onclick="switchTab('collection',this)">🔗 Laporan</button>
     </div>
 
     <!-- ══════════ TAB: REKAP (By Day) ══════════ -->
@@ -500,6 +505,14 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
         <button type="button" onclick="salinLinkCollection()" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer">🔗 Salin link untuk dibagikan</button>
         <div id="linkCollectionInfo" style="font-size:11px;color:var(--muted2);margin-top:10px;word-break:break-all"></div>
       </div>
+      <div class="fcard" style="margin-bottom:12px;text-align:center">
+        <div style="font-size:38px;margin-bottom:6px">📦</div>
+        <div style="font-size:15px;font-weight:800;color:var(--text);margin-bottom:6px">Laporan Distribusi</div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.7;margin-bottom:16px">Distribusi, redistribusi, dan produk drive: target toko, Rupiah, carton/pcs, dan teks WA. Halaman ini punya login sendiri (supervisor &amp; salesman).</div>
+        <a id="linkDistribusi" class="btn-wa" href="https://efgdigitalid.github.io/laporandistribusi/" target="_blank" rel="noopener" style="display:block;margin:0 0 10px;text-decoration:none;text-align:center">📦 Buka Laporan Distribusi ↗</a>
+        <button type="button" onclick="salinLinkDistribusi()" style="width:100%;padding:11px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font-family:var(--font);font-size:12px;font-weight:700;cursor:pointer">🔗 Salin link untuk dibagikan</button>
+        <div id="linkDistribusiInfo" style="font-size:11px;color:var(--muted2);margin-top:10px;word-break:break-all"></div>
+      </div>
     </div>
     <!-- ===== /TAB COLLECTION ===== -->
 
@@ -657,6 +670,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 // ═══════════════════════════════════
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwdkyMUmZvhyP73zzm6dEsosemmR1_LPfJki_kQhF_K9aVNmeAph2FcERbBOpqCvFiz/exec';
 const COLLECTION_URL = 'https://efgdigitalid.github.io/Laporancollectionharianslm3/';   // satu link Laporan Collection (dipakai dashboard supervisor & form salesman)
+const DISTRIBUSI_URL = 'https://efgdigitalid.github.io/laporandistribusi/';   // Laporan Distribusi / Redistribusi / Produk Drive
 // ═══════════════════════════════════
 
 const KODE   = ['S005','S016','S017','S018','S019','S120','S121'];
@@ -708,15 +722,18 @@ async function showDash(){
   loadSiklus();
   loadData();
 }
-function salinLinkCollection(){
-  const el = document.getElementById('linkCollectionInfo');
-  const selesai = ok => { if(el) el.textContent = ok ? '✓ Link disalin: '+COLLECTION_URL : COLLECTION_URL; showToast(ok ? '✓ Link Laporan Collection disalin' : 'Salin manual dari teks di bawah tombol', !ok); };
+function salinLinkUrl(url, infoId){
+  const el = document.getElementById(infoId);
+  const selesai = ok => { if(el) el.textContent = ok ? '✓ Link disalin: '+url : url; showToast(ok ? '✓ Link disalin' : 'Salin manual dari teks di bawah tombol', !ok); };
   try{
-    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(COLLECTION_URL).then(()=>selesai(true), ()=>selesai(false)); }
-    else{ const t = document.createElement('textarea'); t.value = COLLECTION_URL; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); selesai(ok); }
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(url).then(()=>selesai(true), ()=>selesai(false)); }
+    else{ const t = document.createElement('textarea'); t.value = url; document.body.appendChild(t); t.select(); const ok = document.execCommand('copy'); t.remove(); selesai(ok); }
   }catch(e){ selesai(false); }
 }
-(function(){ const a = document.getElementById('linkCollection'); if(a) a.href = COLLECTION_URL; })();
+function salinLinkCollection(){ salinLinkUrl(COLLECTION_URL, 'linkCollectionInfo'); }
+function salinLinkDistribusi(){ salinLinkUrl(DISTRIBUSI_URL, 'linkDistribusiInfo'); }
+(function(){ const a = document.getElementById('linkCollection'); if(a) a.href = COLLECTION_URL; const d = document.getElementById('linkDistribusi'); if(d) d.href = DISTRIBUSI_URL; })();
+function lupaPasswordToggle(e){ if(e) e.preventDefault(); const b = document.getElementById('lupaPassBox'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; }
 function passToggle(){
   const i = document.getElementById('passInput'), b = document.getElementById('passEye');
   const lihat = i.type === 'password';
