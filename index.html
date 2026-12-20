@@ -333,7 +333,7 @@ input,select,textarea,button{max-width:100%;min-width:0}
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v81</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v82</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -541,7 +541,16 @@ input,select,textarea,button{max-width:100%;min-width:0}
               padding:10px 12px;color:var(--text);font-family:var(--font);font-size:14px;
               font-weight:600;outline:none"
             placeholder="Nama salesman (opsional)"
+            onkeydown="if(event.key==='Enter') document.getElementById('newSpInput').focus()">
+        </div>
+        <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:8px">
+          <input type="text" id="newSpInput" maxlength="40" list="spDatalist"
+            style="flex:1;background:var(--bg);border:1.5px solid var(--border);border-radius:8px;
+              padding:10px 12px;color:var(--text);font-family:var(--font);font-size:14px;
+              font-weight:600;outline:none"
+            placeholder="Stock Point (cth: SP Bekasi)"
             onkeydown="if(event.key==='Enter') document.getElementById('newPinInput').focus()">
+          <datalist id="spDatalist"></datalist>
         </div>
         <div style="display:flex;gap:8px;align-items:stretch">
           <input type="text" inputmode="numeric" maxlength="6" id="newPinInput"
@@ -1423,6 +1432,7 @@ function terapkanDataSalesman(d){
   setTimeout(()=>{ try{ isiPilihanExcel(); }catch(e){} }, 0);
   NAMA_SHEET   = (d.nama   && typeof d.nama==='object')   ? d.nama   : null;   // backend lama tanpa nama -> tetap nama bawaan
   URUTAN_SHEET = (d.urutan && typeof d.urutan==='object') ? d.urutan : null;
+  SP_SHEET = (d.sp && typeof d.sp==='object') ? d.sp : {};
   return true;
 }
 async function muatDataSalesman(){
@@ -1433,6 +1443,16 @@ async function muatDataSalesman(){
   }catch(e){ return false; }     // gagal -> dashboard tetap jalan dengan daftar bawaan
 }
 function namaSlmWA(k){ return NAMA_SHEET ? (NAMA_SHEET[k]||'') : (NAMA_SLM[k]||''); }
+let SP_SHEET = {};     // kode salesman -> Stock Point (diatur di tab Salesman)
+const spDari = k => String(SP_SHEET[k]||'').trim();
+function daftarStockPoint(kodes){             // urut sesuai kemunculan di daftar Excel; yang belum diatur di paling akhir
+  const out = []; let tanpa = false;
+  (kodes||daftarUrutanExcel()).forEach(k => { const p = spDari(k); if(!p) tanpa = true; else if(out.indexOf(p) < 0) out.push(p); });
+  if(tanpa && out.length) out.push('TANPA STOCK POINT');
+  return out;
+}
+const namaSheetSP = g => /^(sp|stock)/i.test(g) ? g : 'SP '+g;
+const spKunci = k => spDari(k) || 'TANPA STOCK POINT';
 function namaSlmExcel(k){ return NAMA_SHEET ? String(NAMA_SHEET[k]||'').toUpperCase() : (NAMA_EXCEL[k]||''); }
 function daftarUrutanExcel(){
   if(URUTAN_SHEET){
@@ -1562,6 +1582,20 @@ function susunDataExcelSS(map, daftar, targetMap, podExtra){
   return {rows, tot, pods};
 }
 
+// Gabungkan beberapa baris salesman (satu Stock Point) menjadi satu baris/total, aturan sama dengan TOTAL
+function gabungBarisSS(list, kode){
+  const o = {kode, ada:false, hari:1, nslm:0, call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0,ytdS:0,tytd:0,aopS:0,aop:0,odAda:false};
+  list.forEach(x=>{
+    if(!x.ada) return;
+    o.ada = true; o.nslm++; o.hari = Math.max(o.hari, x.hari||1);
+    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc'].forEach(f=>{ o[f] += x[f]; });
+    if(x.odAda){ o.odN++; o.odAda = true; }
+    if(x.tytd > 0){ o.ytdS += x.ytdS; o.tytd += x.tytd; }
+    if(x.aop  > 0){ o.aopS += x.aopS; o.aop  += x.aop; }
+  });
+  if(!o.nslm) o.nslm = list.length;
+  return o;
+}
 // Persen & rata-rata (dihitung dari nilai barisnya; untuk TOTAL dari jumlah total)
 function turunanSS(x){
   const bagi = (a,b)=> b>0 ? a/b : null;
@@ -1577,7 +1611,7 @@ function tglIdn(iso){ const p = String(iso||'').split('-'); return p.length===3 
 // Bangun workbook: 4 tabel dalam satu sheet (Produktifitas Item & EC, Sales, OD, POD Tidak Bayar)
 // Warna: latar sel memakai palet modern per tabel; angka, huruf, dan garis tabel tetap HITAM.
 function bangunWorkbookSS(ExcelJS, c){
-  const wb = new ExcelJS.Workbook();
+  const wb = c.wb || new ExcelJS.Workbook();
   wb.creator = 'EFG Digital';
   const ws = wb.addWorksheet(c.sheetName || 'Laporan SS', {pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9}});
   const n = c.rows.length, pods = c.pods || [];
@@ -1610,7 +1644,7 @@ function bangunWorkbookSS(ExcelJS, c){
   const sikPendek = String(c.siklus||'').replace(/\s*\d{4}\s*$/,'').trim();
   function warnaBaris(r, dari, sampai, argb){ for(let k=dari;k<=sampai;k++){ if(k===3) continue; ws.getCell(r,KM(k)).fill = FILL(argb); } }
   function judul(r, teks, sampaiKol, P){
-    ws.mergeCells(r,1,r,sampaiKol);
+    ws.mergeCells(r,1,r,Math.max(sampaiKol,8));
     const ce = ws.getCell(r,1); ce.value = teks; ce.font = FONT(true,14); ce.fill = FILL(P.judul);
     ce.alignment = {horizontal:'center', vertical:'middle'};
     ws.getRow(r).height = 24;
@@ -1642,19 +1676,19 @@ function bangunWorkbookSS(ExcelJS, c){
     const ce = ws.getCell(r1,1); ce.value = c.ss; ce.font = FONT(true); ce.alignment = CEN;
   }
   function kosong(r, dari, sampai){ for(let k=dari;k<=sampai;k++) isi(r,k,null); }
-  function identitas(r, x){ isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); }
+  function identitas(r, x){ if(c.idFn){ const a = c.idFn(x); isi(r,2,a[0]); isi(r,4,a[1]); } else { isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); } }
   function barisTotal(r){ isi(r,2,'TOTAL',null,true); isi(r,4,null); ws.getCell(r,1).border = BORDER; }
   const band = (i,P) => (i % 2 ? P.band : PUTIH);
 
   /* ===== TABEL 1: PRODUKTIFITAS ITEM & EC ===== */
   { const P = PAL.t1, L = 12, d1 = 4, t1 = d1+n;
-    judul(1, 'LAPORAN PRODUKTIFITAS ITEM & EC SS '+c.ss, 3, P);
+    judul(1, 'LAPORAN PRODUKTIFITAS ITEM & EC SS '+c.ss+(c.judulTambah||''), 3, P);
     hariTgl(2);
     header(3, ['SS','NAMA SLM','SIKLUS','KODE','CALL','Call Mtd','EC HI','%','EC Mtd','%','Item Hi','Item Mtd'], P);
     c.rows.forEach((x,i)=>{
       const r = d1+i; identitas(r,x);
       if(x.ada){ const t = turunanSS(x);
-        const hr = x.hari||1, wE = warnaEC(x.ec/hr), wEM = warnaEC(t.ecMP===null ? null : t.ecMP*(x.call/hr)), wIh = warnaItem(t.itHAvg), wIm = warnaItem(t.itMAvg);
+        const hr = (x.hari||1)*(x.nslm||1), wE = warnaEC(x.ec/hr), wEM = warnaEC(t.ecMP===null ? null : t.ecMP*(x.call/hr)), wIh = warnaItem(t.itHAvg), wIm = warnaItem(t.itMAvg);
         isi(r,5,x.call,NUM); isi(r,6,x.callM,NUM); isi(r,7,x.ec,NUM,false,wE); isi(r,8,t.ecP,PCT,false,wE);
         isi(r,9,x.ecM,NUM,false,wEM);  isi(r,10,t.ecMP,PCT,false,wEM);
         isi(r,11,t.itHAvg,AVG,false,wIh); isi(r,12,t.itMAvg,AVG,false,wIm);
@@ -1674,7 +1708,7 @@ function bangunWorkbookSS(ExcelJS, c){
   /* ===== TABEL 2: SALES (+ vs Target YTD, VS AOP) ===== */
   const j2 = c._t1+2, d2 = j2+3, t2 = d2+n;
   { const P = PAL.t2, L = 12;
-    judul(j2, 'LAPORAN SALES SS '+c.ss, 2, P);
+    judul(j2, 'LAPORAN SALES SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j2+1);
     header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%','vs Target YTD','%','VS AOP','%'], P);
     c.rows.forEach((x,i)=>{
@@ -1697,7 +1731,7 @@ function bangunWorkbookSS(ExcelJS, c){
   /* ===== TABEL 3: OD ===== */
   const j3 = t2+2, d3 = j3+3, t3 = d3+n;
   { const P = PAL.t3, L = 8;
-    judul(j3, 'LAPORAN OD SS '+c.ss, 2, P);
+    judul(j3, 'LAPORAN OD SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j3+1);
     header(j3+2, ['SS','NAMA SLM','SIKLUS','KODE','Ending AR','Current Debt','OD value','%'], P);
     c.rows.forEach((x,i)=>{
@@ -1717,7 +1751,7 @@ function bangunWorkbookSS(ExcelJS, c){
 
   /* ===== TABEL 4: POD TIDAK BAYAR (dari ARGS2 / isian salesman) ===== */
   { const P = PAL.t4, L = 16, j4 = t3+2, d4 = j4+3, m = Math.max(pods.length, 1), t4 = d4+m;
-    judul(j4, 'LAPORAN POD TIDAK BAYAR SS '+c.ss, 2, P);
+    judul(j4, 'LAPORAN POD TIDAK BAYAR SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j4+1);
     header(j4+2, ['SS','NAMA SLM','SIKLUS','KODE','CODE TOKO','NAMA TOKO','','ORDER DATE','DUE DATE','1-7','8-30','31-60','61-90','91-360','>360','TOTAL'], P);
     mg(j4+2,6,j4+2,7);
@@ -1907,7 +1941,23 @@ async function buatExcelDariData(dari, sampai, data, daftar, awalanFile){
   const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetMap);
   showToast('Menyiapkan file Excel...');
   await muatExcelJS();
-  const wb  = bangunWorkbookSS(window.ExcelJS, {rows, tot, pods, nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS, week:weekUntuk(sampai, sik)});
+  const dasar = {nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS, week:weekUntuk(sampai, sik)};
+  const grup = daftar.length > 1 ? daftarStockPoint(daftar) : [];
+  let wb;
+  if(grup.length){
+    // Sheet SUPERVISOR = total keseluruhan + total per Stock Point; lalu 1 sheet per Stock Point (salesman di dalamnya)
+    wb = new window.ExcelJS.Workbook(); wb.creator = 'EFG Digital';
+    const spRows = grup.map(g => { const anggota = rows.filter(x => spKunci(x.kode) === g); const o = gabungBarisSS(anggota, g); return o; });
+    bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:'SUPERVISOR', rows:spRows, tot, pods, judulTambah:' — SUPERVISOR',
+      idFn: x => [x.kode, x.nslm+' SLM']}));
+    grup.forEach(g => {
+      const anggota = rows.filter(x => spKunci(x.kode) === g), setKode = new Set(anggota.map(x => x.kode));
+      bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:namaSheetSP(g).replace(/[\\\/\?\*\[\]:]/g,' ').substring(0,31), rows:anggota, tot:gabungBarisSS(anggota,g), pods:pods.filter(p => setKode.has(p.kode)),
+        judulTambah:' — STOCK POINT '+g}));
+    });
+  } else {
+    wb = bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {rows, tot, pods}));
+  }
   unduhWorkbook(await wb.xlsx.writeBuffer(), awalanFile+'_'+(dari===sampai ? dari : dari+'_sd_'+sampai)+'.xlsx');
   showToast('✓ Excel dibuat — cek folder Download');
 }
@@ -1942,7 +1992,7 @@ async function genExcelPerSalesman(){
       const namaMap = {}; daftarUrutanExcel().forEach(k => { namaMap[k] = namaSlmExcel(k); });
       const sInfo = infoSiklus(nama), weekTxt = sInfo && daftarWeek(sInfo[3]).length ? 'WEEK '+daftarWeek(sInfo[3]).join(', ') : '';
       const wb = bangunWorkbookSiklus(window.ExcelJS, {siklus: mode==='rentang' ? 'Rentang tanggal' : nama, mulai, akhir, data, kodes, spv:(pilih==='SEMUA'||pilih==='SPV'),
-        nama:namaMap, daftarSemua:daftarUrutanExcel(), ss:String(SS_NAMA).toUpperCase(), weekManual:weekTxt, targetMap, labelTotal,
+        nama:namaMap, daftarSemua:daftarUrutanExcel(), ss:String(SS_NAMA).toUpperCase(), weekManual:weekTxt, targetMap, labelTotal, grupSP:daftarStockPoint(daftarUrutanExcel()), spDari,
         weekFn: t => weekUntuk(t, siklusUntukTanggal(t) || nama) });
       unduhWorkbook(await wb.xlsx.writeBuffer(), awal+'_'+(pilih==='SEMUA'?'SPV_dan_Semua_Salesman':pilih==='SPV'?'Supervisor':pilih)+'.xlsx');
       showToast('✓ Excel dibuat — cek folder Download');
@@ -2054,6 +2104,15 @@ function bangunWorkbookSiklus(ExcelJS, cfg){
       if(!list.length) return null;
       const o = jumlahObj(list); return o;
     }, true);
+  }
+  if(cfg.spv && cfg.grupSP && cfg.grupSP.length){
+    cfg.grupSP.forEach(g => {
+      const anggota = cfg.daftarSemua.filter(k => (cfg.spDari(k) || 'TANPA STOCK POINT') === g);
+      tambahSheet(namaSheetSP(g), 'LAPORAN HARIAN STOCK POINT '+g+' SS '+cfg.ss+'  ('+anggota.length+' salesman)', t => {
+        const list = anggota.map(k => perSlm[k] && perSlm[k][t]).filter(Boolean).map(nilaiHarian);
+        return list.length ? jumlahObj(list) : null;
+      }, true);
+    });
   }
   cfg.kodes.forEach(k => {
     tambahSheet(k+' '+(cfg.nama[k]||''), 'LAPORAN HARIAN '+(cfg.nama[k]||k)+' ('+k+')', t => (perSlm[k] && perSlm[k][t]) ? nilaiHarian(perSlm[k][t]) : null, false);
@@ -2424,15 +2483,16 @@ function loadSalesmanList(){
     .then(function(d){
       if(!d.ok){ wrap.innerHTML='<div class="empty-st"><p>Gagal memuat</p></div>'; return; }
       terapkanDataSalesman(d);                       // sinkronkan daftar kode & nama di seluruh dashboard
-      renderSalesmanList(d.list||[], d.nama||{});
+      renderSalesmanList(d.list||[], d.nama||{}, d.sp||{});
     })
     .catch(function(){ wrap.innerHTML='<div class="empty-st"><p>Koneksi gagal</p></div>'; });
 }
 
 function escAttr(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
 
-function renderSalesmanList(list, nama){
-  nama = nama || {};
+function renderSalesmanList(list, nama, sp){
+  nama = nama || {}; sp = sp || {};
+  var dl = document.getElementById('spDatalist'); if(dl){ var u = []; Object.keys(sp).forEach(function(k){ var v = String(sp[k]||'').trim(); if(v && u.indexOf(v)<0) u.push(v); }); dl.innerHTML = u.map(function(v){ return '<option value="'+escAttr(v)+'">'; }).join(''); }
   var wrap = document.getElementById('salesmanListWrap');
   if(!list.length){
     wrap.innerHTML='<div class="empty-st"><div class="ico">👥</div><p>Belum ada salesman. Tambah di atas.</p></div>';
@@ -2440,7 +2500,7 @@ function renderSalesmanList(list, nama){
   }
   var inp = 'flex:1;min-width:0;background:var(--bg);border:1.5px solid var(--border);border-radius:7px;'+
             'padding:7px 10px;color:var(--text);font-family:var(--font);font-size:13px;font-weight:700;outline:none';
-  var lbl = 'width:40px;flex-shrink:0;font-size:11px;font-weight:700;color:var(--muted2)';
+  var lbl = 'width:52px;flex-shrink:0;font-size:11px;font-weight:700;color:var(--muted2)';
   var btn = function(rgb,warna,teks,fn,k){
     return '<button onclick="'+fn+'(\''+k+'\')" style="background:rgba('+rgb+',.15);border:1px solid rgba('+rgb+',.3);'+
       'border-radius:7px;color:'+warna+';font-size:11px;font-weight:700;padding:7px 10px;cursor:pointer;'+
@@ -2463,6 +2523,12 @@ function renderSalesmanList(list, nama){
         '<span style="'+lbl+'">Nama</span>'+
         '<input type="text" id="nama_'+k+'" maxlength="60" value="'+escAttr(nama[k]||'')+'" placeholder="Nama salesman" style="'+inp+'">'+
         btn('34,197,94','var(--green)','💾 Simpan','simpanNamaSalesman',k)+
+      '</div>'+
+      // Stock Point
+      '<div style="display:flex;align-items:center;gap:6px;margin-bottom:7px">'+
+        '<span style="'+lbl+'">Stock Point</span>'+
+        '<input type="text" id="sp_'+k+'" maxlength="40" list="spDatalist" value="'+escAttr(sp[k]||'')+'" placeholder="cth: SP Bekasi" style="'+inp+'">'+
+        btn('139,92,246','#7c3aed','💾 Simpan','simpanStockPoint',k)+
       '</div>'+
       // Kode
       '<div style="display:flex;align-items:center;gap:6px;margin-bottom:7px">'+
@@ -2492,17 +2558,18 @@ function tambahSalesman(){
   var kode = (input.value||'').trim().toUpperCase();
   var nama = (namaIn ? namaIn.value : '').trim();
   var pin  = (pinInput.value||'').trim();
+  var spIn = document.getElementById('newSpInput'), sp = (spIn ? spIn.value : '').trim();
   if(!kode){ showToast('Isi kode salesman dulu',true); return; }
   if(!/^\d{6}$/.test(pin)){ showToast('PIN harus 6 angka',true); return; }
 
   fetch(GAS_URL,{method:'POST',body:JSON.stringify({
-    action:'add_salesman', password:pw, kode:kode, pin:pin, nama:nama
+    action:'add_salesman', password:pw, kode:kode, pin:pin, nama:nama, stock_point:sp
   })})
   .then(function(r){ return r.json(); })
   .then(function(d){
     if(d.ok){
       showToast('✓ '+d.msg);
-      input.value=''; pinInput.value=''; if(namaIn) namaIn.value='';
+      input.value=''; pinInput.value=''; if(namaIn) namaIn.value=''; if(spIn) spIn.value='';
       loadSalesmanList();
     } else { showToast(d.msg,true); }
   })
@@ -2538,6 +2605,13 @@ function resetPinSalesman(kode){
   .catch(function(){ showToast('Koneksi gagal',true); });
 }
 
+function simpanStockPoint(k){
+  var el = document.getElementById('sp_'+k), sp = (el ? el.value : '').trim();
+  fetch(GAS_URL,{method:'POST',body:JSON.stringify({action:'set_stock_point', password:pw, kode:k, stock_point:sp})})
+  .then(function(r){ return r.json(); })
+  .then(function(d){ if(d.ok){ showToast('✓ '+d.msg); SP_SHEET[k] = sp; loadSalesmanList(); } else showToast(d.msg,true); })
+  .catch(function(){ showToast('Koneksi gagal',true); });
+}
 function simpanNamaSalesman(k){
   var el = document.getElementById('nama_'+k);
   var nama = (el ? el.value : '').trim();
