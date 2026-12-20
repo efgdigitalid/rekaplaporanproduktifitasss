@@ -1676,7 +1676,7 @@ function bangunWorkbookSS(ExcelJS, c){
     const ce = ws.getCell(r1,1); ce.value = c.ss; ce.font = FONT(true); ce.alignment = CEN;
   }
   function kosong(r, dari, sampai){ for(let k=dari;k<=sampai;k++) isi(r,k,null); }
-  function identitas(r, x){ if(c.idFn){ const a = c.idFn(x); isi(r,2,a[0]); isi(r,4,a[1]); } else { isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); } }
+  function identitas(r, x){ if(c.idFn){ const a = c.idFn(x); isi(r,2,a[0]); isi(r,4,a[1]); const baris = Math.max(String(a[0]).split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/30)),0), Math.ceil(String(a[1]).length/11)); if(baris > 1) ws.getRow(r).height = 16*Math.min(baris,6)+6; } else { isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); } }
   function barisTotal(r){ isi(r,2,'TOTAL',null,true); isi(r,4,null); ws.getCell(r,1).border = BORDER; }
   const band = (i,P) => (i % 2 ? P.band : PUTIH);
 
@@ -1949,7 +1949,8 @@ async function buatExcelDariData(dari, sampai, data, daftar, awalanFile){
     wb = new window.ExcelJS.Workbook(); wb.creator = 'EFG Digital';
     const spRows = grup.map(g => { const anggota = rows.filter(x => spKunci(x.kode) === g); const o = gabungBarisSS(anggota, g); return o; });
     bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:'SUPERVISOR', rows:spRows, tot, pods, judulTambah:' — SUPERVISOR',
-      idFn: x => [x.kode, x.nslm+' SLM']}));
+      idFn: x => { const ang = rows.filter(y => spKunci(y.kode) === x.kode);
+        return [x.kode+'\n('+ang.map(y => namaMap[y.kode]||y.kode).join(', ')+')', ang.map(y => y.kode).join(', ')]; }}));
     grup.forEach(g => {
       const anggota = rows.filter(x => spKunci(x.kode) === g), setKode = new Set(anggota.map(x => x.kode));
       bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:namaSheetSP(g).replace(/[\\\/\?\*\[\]:]/g,' ').substring(0,31), rows:anggota, tot:gabungBarisSS(anggota,g), pods:pods.filter(p => setKode.has(p.kode)),
