@@ -264,6 +264,36 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
   font-family:'Courier New',monospace}
 .pod-none{font-size:11px;color:var(--muted2);font-style:italic;
   padding:8px 0 2px;text-align:center}
+
+/* ═══ v80 POLES MODERN ═══ */
+:root{--radius:16px;--shadow:0 1px 2px rgba(16,24,40,.04),0 4px 16px rgba(16,24,40,.06);--shadow-lg:0 8px 30px rgba(59,130,246,.16);--bg:#f4f6fb;--border:#e6e9f0;--card2:#f7f8fc}
+html,body{overflow-x:hidden;max-width:100%}
+body{background:linear-gradient(180deg,#eef2ff 0,#f4f6fb 220px);-webkit-font-smoothing:antialiased;letter-spacing:-.005em}
+.topbar{background:rgba(255,255,255,.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(230,233,240,.9);box-shadow:0 2px 14px rgba(16,24,40,.05)}
+.logo{box-shadow:0 6px 16px rgba(79,70,229,.35);border-radius:12px}
+input,select,textarea,button{max-width:100%;min-width:0}
+.btn-main,.btn-login,.btn-add{border-radius:12px !important;font-weight:700;letter-spacing:.2px;transition:transform .15s,box-shadow .2s,opacity .2s}
+.btn-blue,.btn-login,.btn-add{background:linear-gradient(135deg,#3b82f6,#6366f1) !important;color:#fff !important;border:none;box-shadow:0 6px 16px rgba(79,70,229,.28)}
+.btn-main:active,.btn-login:active,.btn-add:active{transform:scale(.98)}
+.btn-green{box-shadow:0 6px 16px rgba(22,163,74,.28)}
+.finp,.dfield,.login-box input{transition:border-color .15s,box-shadow .15s,background .15s}
+.finp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.15);background:#fff}
+
+.fcard,.card,.rcard,.scard{border-radius:var(--radius) !important;box-shadow:var(--shadow);border-color:var(--border) !important}
+.fcard input,.fcard select{min-width:0;max-width:100%}
+.fcard>div{min-width:0}
+.btn-add{padding:11px 18px;white-space:nowrap}
+.stitle{letter-spacing:2px;font-weight:800}
+.main{padding:16px 14px 48px}
+.badge-sup{border-radius:999px;background:#eef4ff}
+.btn-out{border-radius:999px}
+#tabSalesman input{border-radius:10px !important}
+#tabSalesman .btn-add{width:auto}
+.tabs{border-radius:16px;box-shadow:var(--shadow);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border-radius:12px;font-size:11px;padding:10px 6px}
+.tab.on{background:linear-gradient(135deg,#3b82f6,#6366f1);box-shadow:0 4px 12px rgba(79,70,229,.3)}
+#tabSalesman .fcard input{flex:1 1 0;width:0;min-width:0}
 </style>
 </head>
 <body>
@@ -293,7 +323,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
 <div class="dash" id="dash">
   <div class="topbar">
     <div class="logo">RC</div>
-    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v79.2</p></div>
+    <div><h1>Dashboard Supervisor</h1><p>Rekap 7 Salesman — Real-time · v80</p></div>
     <div class="topbar-right">
       <span class="badge-sup">SUPERVISOR</span>
       <button class="btn-out" onclick="doLogout()">Keluar</button>
@@ -356,6 +386,24 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
         </div>
       </div>
 
+      <div class="stitle"><span class="dot"></span>📊 Excel Per Salesman / Siklus</div>
+      <div class="fcard" style="margin-bottom:14px">
+        <div class="fld"><label>Salesman</label><select id="xsSlm"></select></div>
+        <div class="fld"><label>Jenis Excel</label>
+          <select id="xsMode" onchange="xsUbahMode()">
+            <option value="tgl">Tanggal update (1 hari)</option>
+            <option value="rentang">Rentang tanggal</option>
+            <option value="siklus">1 Siklus (1 baris per tanggal, dipisah per WEEK)</option>
+          </select></div>
+        <div class="fld" id="xsBoxTgl"><label>Tanggal</label><input type="date" id="xsTgl"></div>
+        <div class="row2" id="xsBoxRentang" style="display:none">
+          <div class="fld"><label>Dari</label><input type="date" id="xsDari"></div>
+          <div class="fld"><label>Sampai</label><input type="date" id="xsSampai"></div>
+        </div>
+        <div class="fld" id="xsBoxSiklus" style="display:none"><label>Siklus</label><select id="xsSiklus"></select></div>
+        <button class="btn-add" onclick="genExcelPerSalesman()">📊 Generate Excel</button>
+      </div>
+
       <!-- Status chips -->
       <div class="stitle"><span class="dot"></span>Status Laporan</div>
       <div class="status-chips" id="statusChips"></div>
@@ -406,6 +454,13 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
                     border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--font);
                     font-size:13px;outline:none;margin-top:4px">
               </div>
+            </div>
+            <div class="fld">
+              <label>Week aktif (minggu ke-berapa di siklus ini)</label>
+              <input type="number" id="spvWeek" min="1" max="6" placeholder="cth: 3"
+                style="width:100%;background:var(--bg);border:1.5px solid var(--border);
+                  border-radius:8px;padding:9px 12px;color:var(--text);font-family:var(--font);
+                  font-size:13px;outline:none;margin-top:4px">
             </div>
             <button onclick="simpanSiklusSpv()"
               style="width:100%;padding:12px;background:var(--orange);color:#000;border:none;
@@ -482,7 +537,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
               font-weight:700;outline:none;letter-spacing:4px;text-align:center"
             placeholder="PIN (6 angka)"
             onkeydown="if(event.key==='Enter') tambahSalesman()">
-          <button class="btn-add" style="flex-shrink:0;padding:10px 18px"
+          <button class="btn-add" style="flex:0 0 auto;padding:10px 16px"
             onclick="tambahSalesman()">+ Tambah</button>
         </div>
         <div style="font-size:11px;color:var(--muted2);margin-top:8px">
@@ -656,7 +711,18 @@ body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16
           <div class="fld"><label>Tanggal Mulai</label><input type="date" id="newMulai"></div>
           <div class="fld"><label>Tanggal Akhir</label><input type="date" id="newAkhir"></div>
         </div>
+        <div class="fld"><label>Week aktif (minggu ke-berapa)</label>
+          <input type="number" id="newWeek" min="1" max="6" placeholder="cth: 3"></div>
         <button class="btn-add" onclick="saveSiklus()">Simpan Siklus</button>
+      </div>
+      <div class="fcard">
+        <h3>📆 Week Aktif (untuk tulisan "WEEK:" di Excel)</h3>
+        <div style="font-size:11px;color:var(--muted2);margin-bottom:8px">Week = minggu ke-berapa di dalam siklus. Ganti kapan saja tiap minggu berganti, tanpa membuat siklus baru.</div>
+        <div class="row2">
+          <div class="fld"><label>Siklus</label><select id="weekSiklus"></select></div>
+          <div class="fld"><label>Week</label><input type="number" id="weekNilai" min="1" max="6" placeholder="1-6"></div>
+        </div>
+        <button class="btn-add" onclick="simpanWeek()">Simpan Week</button>
       </div>
       <div class="stitle"><span class="dot"></span>Riwayat Siklus</div>
       <div id="siklusList"><div class="empty-st"><div class="ico">📅</div><p>Belum ada siklus</p></div></div>
@@ -1341,6 +1407,7 @@ function terapkanDataSalesman(d){
   if(!d || !d.ok || !Array.isArray(d.list) || !d.list.length) return false;
   const kodeList = d.list.map(x => String((x && typeof x==='object') ? x.kode : x).trim()).filter(Boolean);
   KODE.length = 0; kodeList.forEach(k => KODE.push(k));
+  setTimeout(()=>{ try{ isiPilihanExcel(); }catch(e){} }, 0);
   NAMA_SHEET   = (d.nama   && typeof d.nama==='object')   ? d.nama   : null;   // backend lama tanpa nama -> tetap nama bawaan
   URUTAN_SHEET = (d.urutan && typeof d.urutan==='object') ? d.urutan : null;
   return true;
@@ -1436,7 +1503,7 @@ function ringkasRentang(laporan){
   const tg = r => String(r['Tanggal']||'').substring(0,10);
   const urut = laporan.slice().sort((a,b) => tg(a) < tg(b) ? -1 : tg(a) > tg(b) ? 1 : 0);
   const akhir = urut[urut.length-1], jml = f => urut.reduce((a,r) => a + numAman(r[f]), 0);
-  return Object.assign({}, akhir, {'EC Call Day':jml('EC Call Day'), 'EC Hi Tk':jml('EC Hi Tk'), 'Item Total Hi':jml('Item Total Hi'), 'Sales Hi Val':jml('Sales Hi Val')});
+  return Object.assign({}, akhir, {_hari:urut.length, 'EC Call Day':jml('EC Call Day'), 'EC Hi Tk':jml('EC Hi Tk'), 'Item Total Hi':jml('Item Total Hi'), 'Sales Hi Val':jml('Sales Hi Val')});
 }
 function bacaPodRow(r){
   try{ const a = JSON.parse(String(r['POD Outlets JSON']||'[]')); return Array.isArray(a) ? a : []; }catch(e){ return []; }
@@ -1449,7 +1516,7 @@ function susunDataExcelSS(map, daftar, targetMap, podExtra){
     const r = map[k];
     if(!r) return {kode:k, ada:false};
     const ear = numAman(r['OD Target']), cd = numAman(r['OD Realisasi']);
-    return { kode:k, ada:true,
+    return { kode:k, ada:true, hari:Number(r._hari)||1,
       call:numAman(r['EC Call Day']),  callM:numAman(r['EC Call MTD']),
       ec:numAman(r['EC Hi Tk']),       ecM:numAman(r['EC MTD Tk']),
       itH:numAman(r['Item Total Hi']), itM:numAman(r['Item Total MTD']),
@@ -1519,9 +1586,16 @@ function bangunWorkbookSS(ExcelJS, c){
   // Rupiah ditampilkan tanpa 3 angka di belakang (160.520.000 -> 160.520); nilai negatif tetap negatif
   const rb = v => (v===null || v===undefined || v==='') ? null : Math.round(v/1000);
 
-  [12,34,16,14.4,16,13,13,12,13,10,13,13,12,13,13,14].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });   // A..P
+  [12,40,14.4,16,13,13,12,13,10,13,13,12,13,13,14].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });   // A..P
 
-  function warnaBaris(r, dari, sampai, argb){ for(let k=dari;k<=sampai;k++) ws.getCell(r,k).fill = FILL(argb); }
+  const KM = k => k > 3 ? k-1 : k;     // kolom SIKLUS (C) dihapus -> kolom lama >3 bergeser satu ke kiri
+  const mg = (r1,c1,r2,c2) => ws.mergeCells(r1,KM(c1),r2,KM(c2));
+  // warna huruf: EC Hi (per hari) & Item (rata-rata). Hijau/kuning/merah muda/merah pekat/biru sesuai aturan supervisor
+  const WARNA = {hijau:'FF15803D', kuning:'FFC79100', merahMuda:'FFEC4899', merahPekat:'FF991B1B', biru:'FF1D4ED8'};
+  const warnaEC = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=25 ? WARNA.hijau : v>=23 ? WARNA.kuning : v>=21 ? WARNA.merahMuda : WARNA.merahPekat);
+  const warnaItem = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=10 ? WARNA.biru : v>=9 ? WARNA.hijau : v>=8 ? WARNA.kuning : v>=6 ? WARNA.merahMuda : WARNA.merahPekat);
+  const sikPendek = String(c.siklus||'').replace(/\s*\d{4}\s*$/,'').trim();
+  function warnaBaris(r, dari, sampai, argb){ for(let k=dari;k<=sampai;k++){ if(k===3) continue; ws.getCell(r,KM(k)).fill = FILL(argb); } }
   function judul(r, teks, sampaiKol, P){
     ws.mergeCells(r,1,r,sampaiKol);
     const ce = ws.getCell(r,1); ce.value = teks; ce.font = FONT(true,14); ce.fill = FILL(P.judul);
@@ -1531,16 +1605,22 @@ function bangunWorkbookSS(ExcelJS, c){
   function hariTgl(r){
     const a = ws.getCell(r,1), b = ws.getCell(r,2);
     a.value = 'Hari/Tgl'; a.font = FONT(true);
-    b.value = ': '+c.tglS+(c.sumber ? '   |   Sumber: '+c.sumber : ''); b.font = FONT(true);
+    const teksTgl = ': '+c.tglS+(sikPendek ? ' ('+sikPendek+')' : '')+(c.sumber ? '   |   Sumber: '+c.sumber : '');
+    b.value = teksTgl; b.font = FONT(true);
+    if(teksTgl.length > 40){ b.alignment = {vertical:'middle', wrapText:true}; ws.getRow(r).height = 32; }
+    const w = ws.getCell(r,3); w.value = 'WEEK: '+(c.week===undefined||c.week===null ? '' : c.week); w.font = FONT(true);
+    w.alignment = {horizontal:'center', vertical:'middle'};
   }
   function header(r, kolom, P){
+    kolom = kolom.filter((_,i)=>i!==2);          // buang judul kolom SIKLUS
     kolom.forEach((h,i)=>{ const ce = ws.getCell(r,i+1); ce.value = h; ce.font = FONT(true); ce.alignment = CEN; ce.border = BORDER; ce.fill = FILL(P.head); });
     ws.getRow(r).height = 22;
   }
-  function isi(r, col, val, fmt, bold){
-    const ce = ws.getCell(r,col);
+  function isi(r, col, val, fmt, bold, warna){
+    if(col === 3) return;                         // kolom SIKLUS dihapus (siklus ada di baris Hari/Tgl)
+    const ce = ws.getCell(r,KM(col));
     if(val!==null && val!==undefined && val!=='') ce.value = val;
-    ce.font = FONT(bold); ce.alignment = CEN; ce.border = BORDER;
+    ce.font = warna ? {name:'Calibri', size:11, bold:true, color:{argb:warna}} : FONT(bold); ce.alignment = CEN; ce.border = BORDER;
     if(fmt) ce.numFmt = fmt;
   }
   function blokSS(r1, r2, P){          // kolom SS digabung vertikal
@@ -1549,8 +1629,8 @@ function bangunWorkbookSS(ExcelJS, c){
     const ce = ws.getCell(r1,1); ce.value = c.ss; ce.font = FONT(true); ce.alignment = CEN;
   }
   function kosong(r, dari, sampai){ for(let k=dari;k<=sampai;k++) isi(r,k,null); }
-  function identitas(r, x){ isi(r,2,c.nama[x.kode]||x.kode); isi(r,3,c.siklus); isi(r,4,x.kode); }
-  function barisTotal(r){ isi(r,2,'TOTAL',null,true); isi(r,3,null); isi(r,4,null); ws.getCell(r,1).border = BORDER; }
+  function identitas(r, x){ isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); }
+  function barisTotal(r){ isi(r,2,'TOTAL',null,true); isi(r,4,null); ws.getCell(r,1).border = BORDER; }
   const band = (i,P) => (i % 2 ? P.band : PUTIH);
 
   /* ===== TABEL 1: PRODUKTIFITAS ITEM & EC ===== */
@@ -1561,9 +1641,10 @@ function bangunWorkbookSS(ExcelJS, c){
     c.rows.forEach((x,i)=>{
       const r = d1+i; identitas(r,x);
       if(x.ada){ const t = turunanSS(x);
-        isi(r,5,x.call,NUM); isi(r,6,x.callM,NUM); isi(r,7,x.ec,NUM); isi(r,8,t.ecP,PCT);
-        isi(r,9,x.ecM,NUM);  isi(r,10,t.ecMP,PCT);
-        isi(r,11,t.itHAvg,AVG); isi(r,12,t.itMAvg,AVG);
+        const hr = x.hari||1, wE = warnaEC(x.ec/hr), wEM = warnaEC(t.ecMP===null ? null : t.ecMP*(x.call/hr)), wIh = warnaItem(t.itHAvg), wIm = warnaItem(t.itMAvg);
+        isi(r,5,x.call,NUM); isi(r,6,x.callM,NUM); isi(r,7,x.ec,NUM,false,wE); isi(r,8,t.ecP,PCT,false,wE);
+        isi(r,9,x.ecM,NUM,false,wEM);  isi(r,10,t.ecMP,PCT,false,wEM);
+        isi(r,11,t.itHAvg,AVG,false,wIh); isi(r,12,t.itMAvg,AVG,false,wIm);
       } else { kosong(r,5,L); }
       warnaBaris(r,2,L,band(i,P));
     });
@@ -1626,20 +1707,20 @@ function bangunWorkbookSS(ExcelJS, c){
     judul(j4, 'LAPORAN POD TIDAK BAYAR SS '+c.ss, 2, P);
     hariTgl(j4+1);
     header(j4+2, ['SS','NAMA SLM','SIKLUS','KODE','CODE TOKO','NAMA TOKO','','ORDER DATE','DUE DATE','1-7','8-30','31-60','61-90','91-360','>360','TOTAL'], P);
-    ws.mergeCells(j4+2,6,j4+2,7);
+    mg(j4+2,6,j4+2,7);
     if(pods.length){
       pods.forEach((p,i)=>{
         const r = d4+i;
-        isi(r,2,c.nama[p.kode]||p.kode); isi(r,3,c.siklus); isi(r,4,p.kode);
+        isi(r,2,c.nama[p.kode]||p.kode); isi(r,4,p.kode);
         isi(r,5,p.tokoKode||null); isi(r,6,p.toko); isi(r,7,null);
         isi(r,8,tglIdn(p.order)||null); isi(r,9,tglIdn(p.due)||null);
         p.b.forEach((v,k)=>{ isi(r,10+k, v ? rb(v) : null, NUM); });
         isi(r,16,rb(p.total),NUM);
         warnaBaris(r,2,L,band(i,P));
-        ws.mergeCells(r,6,r,7);
+        mg(r,6,r,7);
       });
     } else {
-      isi(d4,2,'Tidak ada outlet tidak bayar'); kosong(d4,3,L); warnaBaris(d4,2,L,PUTIH); ws.mergeCells(d4,2,d4,L);
+      isi(d4,2,'Tidak ada outlet tidak bayar'); kosong(d4,3,L); warnaBaris(d4,2,L,PUTIH); mg(d4,2,d4,L);
     }
     isi(t4,2,'TOTAL',null,true); kosong(t4,3,9); ws.getCell(t4,1).border = BORDER;
     for(let k=0;k<6;k++){ const sum = pods.reduce((a,p)=>a+p.b[k],0); isi(t4,10+k, sum ? rb(sum) : null, NUM, true); }
@@ -1697,42 +1778,232 @@ async function genExcelSS(){
       if(!dari || !sampai){ showToast('Isi tanggal dari dan sampai dulu', true); return; }
       if(dari > sampai){ showToast('Tanggal dari tidak boleh lebih besar dari sampai', true); return; }
     } else { dari = sampai = (document.getElementById('filterDate').value || hariIni); }
-
     const data = allDataCache.filter(r => { const t = (r['Tanggal']||'').substring(0,10); return t >= dari && t <= sampai; });
     if(!data.length){ showToast('Belum ada laporan '+(dari===sampai ? 'tanggal '+dari : dari+' s/d '+sampai)+' — pilih tanggalnya lalu tekan Tampilkan dulu', true); return; }
-
-    const fTgl = iso => { const d = new Date(iso+'T00:00:00'); return d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}); };
-    const tglS = dari === sampai ? HARI[new Date(dari+'T00:00:00').getDay()]+', '+fTgl(dari) : fTgl(dari)+' s/d '+fTgl(sampai);
-    const sik = siklusUntukTanggal(sampai) || siklusTerbanyak(data) || String(siklusAktif||'').trim();
-
-    // 1 baris per salesman: harian dijumlahkan, kumulatif dari laporan terakhir dalam rentang
-    const perKode = {};
-    data.forEach(r => { const k = String(r['Kode Salesman']||'').trim().toUpperCase(); (perKode[k] = perKode[k] || []).push(r); });
-    const map = {}; Object.keys(perKode).forEach(k => { map[k] = ringkasRentang(perKode[k]); });
-
-    const targetMap = {};      // Target YTD Bulan Ini & Target AOP dari menu Target dashboard
-    try{
-      const dt = await (await fetch(GAS_URL+'?action=get_all_targets&siklus='+encodeURIComponent(sik))).json();
-      (dt.targets||[]).forEach(t => { targetMap[String(t.kode).trim().toUpperCase()] = {tytd:parseN(t.ytd_bulan_target)||0, aop:parseN(t.target_aop)||0}; });
-    }catch(e){}
-    const daftar = daftarUrutanExcel();
-    const namaMap = {}; daftar.forEach(k => { namaMap[k] = namaSlmExcel(k); });
-    const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetMap);
-
-    showToast('Menyiapkan file Excel...');
-    await muatExcelJS();
-    const wb  = bangunWorkbookSS(window.ExcelJS, {rows, tot, pods, nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS});
-    const buf  = await wb.xlsx.writeBuffer();
-    const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Laporan_SS_'+String(SS_NAMA).toUpperCase()+'_'+(dari===sampai ? dari : dari+'_sd_'+sampai)+'.xlsx';
-    document.body.appendChild(a); a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    showToast('✓ Excel dibuat — cek folder Download');
+    await buatExcelDariData(dari, sampai, data, daftarUrutanExcel(), 'Laporan_SS_'+String(SS_NAMA).toUpperCase());
   }catch(e){
     showToast('Gagal membuat Excel: '+e.message, true);
   }
+}
+
+// ══════════════════════════════════════════════════════════════
+// WEEK (minggu ke-berapa di dalam siklus) + EXCEL PER SALESMAN / SIKLUS
+// ══════════════════════════════════════════════════════════════
+function infoSiklus(nama){ return (siklusCache||[]).find(s => String(s[0]).trim() === String(nama||'').trim()) || null; }
+function weekOtomatis(tgl, mulai){          // blok 7 hari dihitung dari tanggal mulai siklus
+  const d = Math.round((Date.parse(tgl+'T00:00:00') - Date.parse(mulai+'T00:00:00'))/86400000);
+  return d < 0 ? 1 : Math.floor(d/7)+1;
+}
+// WEEK yang ditulis di Excel: pakai isian supervisor bila tanggal laporannya masih dalam 7 hari terakhir pada siklus itu,
+// selain itu dihitung otomatis dari tanggal mulai siklus (supaya laporan lama tidak ikut berganti week).
+function weekUntuk(tgl, sik){
+  const s = infoSiklus(sik), manual = s && String(s[3]||'').trim();
+  const hariIni = new Date(); const iso = hariIni.getFullYear()+'-'+String(hariIni.getMonth()+1).padStart(2,'0')+'-'+String(hariIni.getDate()).padStart(2,'0');
+  const selisih = Math.round((Date.parse(iso+'T00:00:00') - Date.parse(tgl+'T00:00:00'))/86400000);
+  if(manual && selisih <= 6) return manual;
+  return s && s[1] ? weekOtomatis(tgl, s[1]) : '';
+}
+async function simpanWeek(){
+  const nama = document.getElementById('weekSiklus').value, w = document.getElementById('weekNilai').value.trim();
+  if(!nama || !w){ showToast('Pilih siklus dan isi week', true); return; }
+  try{
+    const r = await fetch(GAS_URL,{method:'POST',body:JSON.stringify({action:'set_week',password:pw,nama_siklus:nama,week:w})});
+    const d = await r.json();
+    if(d.ok){ showToast('✓ '+d.msg); loadSiklus(); } else showToast(d.msg,true);
+  }catch(e){ showToast('Koneksi gagal',true); }
+}
+
+function isiPilihanExcel(){
+  const sl = document.getElementById('xsSlm'); if(!sl) return;
+  const cur = sl.value;
+  sl.innerHTML = '<option value="SEMUA">Semua salesman + Supervisor</option><option value="SPV">Supervisor saja</option>' +
+    daftarUrutanExcel().map(k => '<option value="'+k+'">'+k+' — '+(namaSlmExcel(k)||'')+'</option>').join('');
+  if(cur) sl.value = cur;
+  const ss = document.getElementById('xsSiklus');
+  if(ss){ const c2 = ss.value; ss.innerHTML = (siklusCache||[]).slice().reverse().map(s => '<option value="'+escAttr(s[0])+'">'+escAttr(s[0])+(s[1]?' ('+s[1]+' → '+s[2]+')':'')+'</option>').join('');
+    ss.value = c2 || siklusAktif || ''; if(!ss.value && ss.options.length) ss.selectedIndex = 0; }
+  const wk = document.getElementById('weekSiklus');
+  if(wk){ const c3 = wk.value; wk.innerHTML = (siklusCache||[]).slice().reverse().map(s => '<option value="'+escAttr(s[0])+'">'+escAttr(s[0])+'</option>').join(''); wk.value = c3 || siklusAktif || ''; if(!wk.value && wk.options.length) wk.selectedIndex = 0; }
+  const t = document.getElementById('xsTgl'); if(t && !t.value) t.value = (document.getElementById('filterDate')||{}).value || new Date().toISOString().slice(0,10);
+}
+function xsUbahMode(){
+  const m = document.getElementById('xsMode').value;
+  document.getElementById('xsBoxTgl').style.display     = m==='tgl' ? '' : 'none';
+  document.getElementById('xsBoxRentang').style.display = m==='rentang' ? 'flex' : 'none';
+  document.getElementById('xsBoxSiklus').style.display  = m==='siklus' ? '' : 'none';
+  isiPilihanExcel();
+}
+
+async function ambilDataRekap(dari, sampai){
+  const r = await fetch(GAS_URL,{method:'POST',body:JSON.stringify({action:'get_rekap',password:pw,tgl_dari:dari,tgl_sampai:sampai})});
+  const d = await r.json();
+  if(!d.ok) throw new Error(d.msg||'Gagal mengambil data');
+  return d.data||[];
+}
+async function ambilTargetMap(sik){
+  const targetMap = {};
+  try{
+    const dt = await (await fetch(GAS_URL+'?action=get_all_targets&siklus='+encodeURIComponent(sik))).json();
+    (dt.targets||[]).forEach(t => { targetMap[String(t.kode).trim().toUpperCase()] = {tytd:parseN(t.ytd_bulan_target)||0, aop:parseN(t.target_aop)||0}; });
+  }catch(e){}
+  return targetMap;
+}
+function unduhWorkbook(buf, namaFile){
+  const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = namaFile;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const fTglIdn = iso => new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+
+// Excel 4 tabel (tanggal / rentang tanggal) dari data & daftar salesman yang diberikan
+async function buatExcelDariData(dari, sampai, data, daftar, awalanFile){
+  const tglS = dari === sampai ? HARI[new Date(dari+'T00:00:00').getDay()]+', '+fTglIdn(dari) : fTglIdn(dari)+' s/d '+fTglIdn(sampai);
+  const sik = siklusUntukTanggal(sampai) || siklusTerbanyak(data) || String(siklusAktif||'').trim();
+  const perKode = {};
+  data.forEach(r => { const k = String(r['Kode Salesman']||'').trim().toUpperCase(); (perKode[k] = perKode[k] || []).push(r); });
+  const map = {}; Object.keys(perKode).forEach(k => { map[k] = ringkasRentang(perKode[k]); });
+  const targetMap = await ambilTargetMap(sik);
+  const namaMap = {}; daftar.forEach(k => { namaMap[k] = namaSlmExcel(k); });
+  const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetMap);
+  showToast('Menyiapkan file Excel...');
+  await muatExcelJS();
+  const wb  = bangunWorkbookSS(window.ExcelJS, {rows, tot, pods, nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS, week:weekUntuk(sampai, sik)});
+  unduhWorkbook(await wb.xlsx.writeBuffer(), awalanFile+'_'+(dari===sampai ? dari : dari+'_sd_'+sampai)+'.xlsx');
+  showToast('✓ Excel dibuat — cek folder Download');
+}
+
+async function genExcelPerSalesman(){
+  try{
+    isiPilihanExcel();
+    const pilih = document.getElementById('xsSlm').value, mode = document.getElementById('xsMode').value;
+    if(mode === 'siklus'){
+      const nama = document.getElementById('xsSiklus').value, s = infoSiklus(nama);
+      if(!s || !s[1] || !s[2]){ showToast('Pilih siklus yang punya tanggal mulai & akhir', true); return; }
+      showToast('Mengambil data siklus...');
+      const data = await ambilDataRekap(s[1], s[2]);
+      if(!data.length){ showToast('Belum ada laporan di siklus '+nama, true); return; }
+      const targetMap = await ambilTargetMap(nama);
+      await muatExcelJS();
+      const kodes = pilih==='SEMUA' ? daftarUrutanExcel() : pilih==='SPV' ? [] : [pilih];
+      const namaMap = {}; daftarUrutanExcel().forEach(k => { namaMap[k] = namaSlmExcel(k); });
+      const wb = bangunWorkbookSiklus(window.ExcelJS, {siklus:nama, mulai:s[1], akhir:s[2], data, kodes, spv:(pilih==='SEMUA'||pilih==='SPV'),
+        nama:namaMap, daftarSemua:daftarUrutanExcel(), ss:String(SS_NAMA).toUpperCase(), weekManual:String(s[3]||'').trim(), targetMap});
+      unduhWorkbook(await wb.xlsx.writeBuffer(), 'Laporan_Siklus_'+nama.replace(/[^A-Za-z0-9]+/g,'_')+'_'+(pilih==='SEMUA'?'SPV_dan_Semua_Salesman':pilih==='SPV'?'Supervisor':pilih)+'.xlsx');
+      showToast('✓ Excel siklus dibuat — cek folder Download');
+      return;
+    }
+    let dari, sampai;
+    if(mode === 'rentang'){
+      dari = document.getElementById('xsDari').value; sampai = document.getElementById('xsSampai').value;
+      if(!dari || !sampai){ showToast('Isi tanggal dari dan sampai', true); return; }
+      if(dari > sampai){ showToast('Tanggal dari tidak boleh lebih besar dari sampai', true); return; }
+    } else {
+      dari = sampai = document.getElementById('xsTgl').value;
+      if(!dari){ showToast('Pilih tanggal dulu', true); return; }
+    }
+    showToast('Mengambil data...');
+    let data = await ambilDataRekap(dari, sampai);
+    const daftar = (pilih==='SEMUA'||pilih==='SPV') ? daftarUrutanExcel() : [pilih];
+    if(daftar.length === 1) data = data.filter(r => String(r['Kode Salesman']||'').trim().toUpperCase() === daftar[0]);
+    if(!data.length){ showToast('Belum ada laporan '+(dari===sampai?'tanggal '+dari:dari+' s/d '+sampai)+(daftar.length===1?' untuk '+daftar[0]:''), true); return; }
+    await buatExcelDariData(dari, sampai, data, daftar, daftar.length===1 ? 'Laporan_'+daftar[0] : 'Laporan_SS_'+String(SS_NAMA).toUpperCase());
+  }catch(e){ showToast('Gagal membuat Excel: '+e.message, true); }
+}
+
+// Excel 1 SIKLUS: 1 baris per tanggal, dipisah per WEEK. Sheet SUPERVISOR (jumlah semua salesman) + 1 sheet per salesman.
+function bangunWorkbookSiklus(ExcelJS, cfg){
+  const wb = new ExcelJS.Workbook(); wb.creator = 'EFG Digital';
+  const HITAM = {argb:'FF000000'}, thin = {style:'thin', color:HITAM}, BORDER = {top:thin,left:thin,bottom:thin,right:thin};
+  const FILL = argb => ({type:'pattern', pattern:'solid', fgColor:{argb}});
+  const CEN = {horizontal:'center', vertical:'middle', wrapText:true};
+  const NUM='#,##0', PCT='0.0%', AVG='0.00';
+  const WARNA = {hijau:'FF15803D', kuning:'FFC79100', merahMuda:'FFEC4899', merahPekat:'FF991B1B', biru:'FF1D4ED8'};
+  const warnaEC = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=25 ? WARNA.hijau : v>=23 ? WARNA.kuning : v>=21 ? WARNA.merahMuda : WARNA.merahPekat);
+  const warnaItem = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=10 ? WARNA.biru : v>=9 ? WARNA.hijau : v>=8 ? WARNA.kuning : v>=6 ? WARNA.merahMuda : WARNA.merahPekat);
+  const rb = v => (v===null||v===undefined||v==='') ? null : Math.round(v/1000);
+  const bagi = (a,b) => b>0 ? a/b : null;
+  const GRUP = {tgl:{head:'FFC7D2FE',judul:'FFA5B4FC'}, ec:{head:'FFC7D2FE'}, sales:{head:'FFA7F3D0'}, od:{head:'FFFDE68A'}};
+  const PUTIH='FFFFFFFF', BAND_W='FFE0E7FF', BAND_T='FFD1D5F7', BAND_TOT='FFC7D2FE', ABU='FFF3F4F6';
+  const KOL = ['Tanggal','Hari','WEEK','Call','Call Mtd','EC HI','%','EC Mtd','%','Item Hi','Item Mtd','Target Sales Bln','Sales Hi','MTD','%','Ending AR','Current Debt','OD value','%'];
+  const HEADCOL = [GRUP.tgl,GRUP.tgl,GRUP.tgl,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.ec,GRUP.sales,GRUP.sales,GRUP.sales,GRUP.sales,GRUP.od,GRUP.od,GRUP.od,GRUP.od];
+  const LEBAR = [12,9,8,8,9,8,8,9,8,9,9,16,13,13,8,14,14,13,8];
+  const HARI_F = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const ddmm = iso => iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4);
+  const pendek = iso => new Date(iso+'T00:00:00').toLocaleDateString('id-ID',{day:'numeric',month:'short'});
+  const tanggalUnik = Array.from(new Set(cfg.data.map(r => String(r['Tanggal']||'').substring(0,10)).filter(t => t >= cfg.mulai && t <= cfg.akhir))).sort();
+  const wkOf = t => weekOtomatis(t, cfg.mulai);
+
+  function nilaiHarian(r){
+    const ear = numAman(r['OD Target']), cd = numAman(r['OD Realisasi']), ec = numAman(r['EC Hi Tk']), ecM = numAman(r['EC MTD Tk']), itH = numAman(r['Item Total Hi']), itM = numAman(r['Item Total MTD']);
+    return {n:1, call:numAman(r['EC Call Day']), callM:numAman(r['EC Call MTD']), ec, ecM, itH, itM, itHEc:itH>0?ec:0, itMEc:itM>0?ecM:0,
+            tM:targetRp(r['Sales Target Month']), sHi:numAman(r['Sales Hi Val']), sMTD:numAman(r['Sales MTD Val']), ear, cd, od:ear-cd};
+  }
+  const HARIAN = ['call','ec','itH','itHEc','sHi'], KUMUL = ['callM','ecM','itM','itMEc','tM','sMTD','ear','cd','od'];
+  const jumlahObj = list => { const o = {n:0}; HARIAN.concat(KUMUL).forEach(f => o[f]=0); list.forEach(x => { o.n += x.n; HARIAN.concat(KUMUL).forEach(f => o[f] += x[f]); }); return o; };
+  const gabungSubtotal = list => { const o = {n:0}; HARIAN.forEach(f => o[f] = list.reduce((a,x)=>a+x[f],0));       // harian dijumlah
+    const akhir = list.filter(x=>x.n>0).slice(-1)[0] || {}; KUMUL.forEach(f => o[f] = akhir[f]||0); o.n = akhir.n||0; return o; };   // kumulatif = hari terakhir
+
+  function tambahSheet(judulSheet, judul, ambilBaris, spv){
+    const nama = judulSheet.replace(/[\\\/\?\*\[\]:]/g,' ').substring(0,31);
+    const ws = wb.addWorksheet(nama, {pageSetup:{orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9}, views:[{state:'frozen', ySplit:4}]});
+    LEBAR.forEach((w,i)=>{ ws.getColumn(i+1).width = w; });
+    ws.mergeCells(1,1,1,19); const t = ws.getCell(1,1); t.value = judul; t.font = {name:'Calibri',size:14,bold:true,color:HITAM}; t.fill = FILL(GRUP.tgl.judul); t.alignment = {horizontal:'center',vertical:'middle'}; ws.getRow(1).height = 26;
+    ws.mergeCells(2,1,2,19);
+    const info = ws.getCell(2,1);
+    info.value = cfg.siklus+'   |   '+ddmm(cfg.mulai)+' s/d '+ddmm(cfg.akhir)+(cfg.weekManual ? '   |   WEEK aktif: '+cfg.weekManual : '')+(spv ? '   |   Warna EC mengikuti rata-rata per salesman' : '');
+    info.font = {name:'Calibri',size:11,bold:true,color:HITAM}; info.alignment = {horizontal:'left',vertical:'middle'};
+    KOL.forEach((h,i)=>{ const ce = ws.getCell(4,i+1); ce.value = h; ce.font = {name:'Calibri',size:11,bold:true,color:HITAM}; ce.alignment = CEN; ce.border = BORDER; ce.fill = FILL(HEADCOL[i].head); });
+    ws.getRow(4).height = 22;
+    let r = 5; const semua = [];
+    function tulis(rowObj, nilai, opsi){          // nilai: objek angka; opsi: {bold,fill,warnaRata}
+      const x = nilai, hr = 1, n = Math.max(opsi.rata||1,1);
+      const ecP = bagi(x.ec,x.call), ecMP = bagi(x.ecM,x.callM), itHA = bagi(x.itH,x.itHEc), itMA = bagi(x.itM,x.itMEc), mtdP = bagi(x.sMTD,x.tM), odP = bagi(x.od,x.ear);
+      const wE = opsi.warna ? warnaEC(x.ec/n) : null, wEM = (opsi.warna && ecMP!==null) ? warnaEC(ecMP*x.call/n) : null, wIh = opsi.warna ? warnaItem(itHA) : null, wIm = opsi.warna ? warnaItem(itMA) : null;
+      const sel = [[4,x.call,NUM],[5,x.callM,NUM],[6,x.ec,NUM,wE],[7,ecP,PCT,wE],[8,x.ecM,NUM,wEM],[9,ecMP,PCT,wEM],[10,itHA,AVG,wIh],[11,itMA,AVG,wIm],
+                   [12,rb(x.tM),NUM],[13,rb(x.sHi),NUM],[14,rb(x.sMTD),NUM],[15,mtdP,PCT],[16,rb(x.ear),NUM],[17,rb(x.cd),NUM],[18,rb(x.od),NUM],[19,odP,PCT]];
+      sel.forEach(([col,v,fmt,warna])=>{ const ce = ws.getCell(r,col); if(v!==null&&v!==undefined&&!isNaN(v)) ce.value = v; ce.numFmt = fmt; ce.alignment = CEN; ce.border = BORDER;
+        ce.font = warna ? {name:'Calibri',size:11,bold:true,color:{argb:warna}} : {name:'Calibri',size:11,bold:!!opsi.bold,color:HITAM}; ce.fill = FILL(opsi.fill||PUTIH); });
+    }
+    function labelTiga(a,b,c3,opsi){ [[1,a],[2,b],[3,c3]].forEach(([col,v])=>{ const ce = ws.getCell(r,col); if(v!==null&&v!==undefined&&v!=='') ce.value = v; ce.font = {name:'Calibri',size:11,bold:!!opsi.bold,color:HITAM}; ce.alignment = CEN; ce.border = BORDER; ce.fill = FILL(opsi.fill||PUTIH); }); }
+
+    const weeks = Array.from(new Set(tanggalUnik.map(wkOf))).sort((a,b)=>a-b);
+    weeks.forEach(w => {
+      const tgls = tanggalUnik.filter(t => wkOf(t) === w);
+      ws.mergeCells(r,1,r,19); const bw = ws.getCell(r,1); bw.value = 'WEEK '+w+'   ('+pendek(tgls[0])+' – '+pendek(tgls[tgls.length-1])+')';
+      bw.font = {name:'Calibri',size:12,bold:true,color:HITAM}; bw.fill = FILL(BAND_W); bw.alignment = {horizontal:'left',vertical:'middle'}; bw.border = BORDER; r++;
+      const objs = [];
+      tgls.forEach((t,i) => {
+        const o = ambilBaris(t); const fill = i%2 ? 'FFF5F7FF' : PUTIH;
+        labelTiga(ddmm(t), HARI_F[new Date(t+'T00:00:00').getDay()], w, {fill});
+        if(!o){ ws.mergeCells(r,4,r,19); const ce = ws.getCell(r,4); ce.value = 'tidak ada laporan'; ce.font = {name:'Calibri',size:10,italic:true,color:{argb:'FF6B7280'}}; ce.alignment = CEN; ce.fill = FILL(ABU); ce.border = BORDER; }
+        else { tulis(null, o, {fill, warna:true, rata:o.n}); objs.push(o); semua.push(o); }
+        r++;
+      });
+      const sub = gabungSubtotal(objs);
+      labelTiga('TOTAL WEEK '+w, '', '', {bold:true, fill:BAND_T}); ws.mergeCells(r,1,r,3);
+      tulis(null, sub, {bold:true, fill:BAND_T}); r++;
+    });
+    const tot = gabungSubtotal(semua);
+    labelTiga('TOTAL SIKLUS', '', '', {bold:true, fill:BAND_TOT}); ws.mergeCells(r,1,r,3);
+    tulis(null, tot, {bold:true, fill:BAND_TOT});
+    ws.getCell(r+2,1).value = 'Catatan: nilai harian (Call, EC Hi, Item Hi, Sales Hi) dijumlahkan; nilai kumulatif (MTD, target, Ending AR, Current Debt, OD) memakai posisi hari terakhir.';
+    ws.getCell(r+2,1).font = {name:'Calibri',size:9,italic:true,color:{argb:'FF6B7280'}};
+  }
+
+  const perSlm = {};
+  cfg.data.forEach(r => { const k = String(r['Kode Salesman']||'').trim().toUpperCase(), t = String(r['Tanggal']||'').substring(0,10); (perSlm[k] = perSlm[k] || {})[t] = r; });   // laporan terakhir per tanggal
+  if(cfg.spv){
+    tambahSheet('SUPERVISOR', 'LAPORAN HARIAN SUPERVISOR SS '+cfg.ss, t => {
+      const list = cfg.daftarSemua.map(k => perSlm[k] && perSlm[k][t]).filter(Boolean).map(nilaiHarian);
+      if(!list.length) return null;
+      const o = jumlahObj(list); return o;
+    }, true);
+  }
+  cfg.kodes.forEach(k => {
+    tambahSheet(k+' '+(cfg.nama[k]||''), 'LAPORAN HARIAN '+(cfg.nama[k]||k)+' ('+k+')', t => (perSlm[k] && perSlm[k][t]) ? nilaiHarian(perSlm[k][t]) : null, false);
+  });
+  return wb;
 }
 
 function genWAMTD(){
@@ -1771,7 +2042,8 @@ async function loadSiklus(){
     const d = await r.json();
     if(!d.ok) return;
     siklusAktif = d.aktif||'';
-    document.getElementById('siklusAktifVal').textContent = siklusAktif||'Belum ada';
+    siklusCache = d.list||[];
+    { const sa = infoSiklus(siklusAktif); document.getElementById('siklusAktifVal').textContent = (siklusAktif||'Belum ada') + (sa && String(sa[3]||'').trim() ? '  ·  WEEK '+sa[3] : ''); }
     var elSpv = document.getElementById('siklusAktifSpv');
     if(elSpv) elSpv.textContent = siklusAktif||'Belum ada';
 
@@ -1790,10 +2062,11 @@ async function loadSiklus(){
     list.innerHTML='';
     [...siklusCache].reverse().forEach(s=>{
       const el=document.createElement('div'); el.className='sik-item';
-      el.innerHTML=`<div><div class="si-nm">${s[0]}</div><div class="si-dt">${s[1]} → ${s[2]}</div></div>`;
+      el.innerHTML=`<div><div class="si-nm">${s[0]}${String(s[3]||'').trim()?' · WEEK '+s[3]:''}</div><div class="si-dt">${s[1]} → ${s[2]}</div></div>`;
       list.appendChild(el);
     });
     if(!siklusCache.length) list.innerHTML='<div class="empty-st"><div class="ico">📅</div><p>Belum ada siklus</p></div>';
+    isiPilihanExcel();
   }catch(e){}
 }
 
@@ -1804,12 +2077,13 @@ async function saveSiklus(){
   if(!nama||!mulai||!akhir){ showToast('Isi semua field siklus',true); return; }
   if(mulai>akhir){ showToast('Tanggal mulai harus lebih awal',true); return; }
   try{
-    const r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify({action:'set_siklus',password:pw,nama_siklus:nama,tgl_mulai:mulai,tgl_akhir:akhir})});
+    const r=await fetch(GAS_URL,{method:'POST',body:JSON.stringify({action:'set_siklus',password:pw,nama_siklus:nama,tgl_mulai:mulai,tgl_akhir:akhir,week_aktif:(document.getElementById('newWeek')||{}).value||''})});
     const d=await r.json();
     if(d.ok){ showToast('✓ '+d.msg);
       document.getElementById('newNama').value='';
       document.getElementById('newMulai').value='';
       document.getElementById('newAkhir').value='';
+      if(document.getElementById('newWeek')) document.getElementById('newWeek').value='';
       loadSiklus(); }
     else showToast(d.msg,true);
   }catch(e){ showToast('Koneksi gagal',true); }
@@ -2070,7 +2344,7 @@ async function simpanSiklusSpv(){
   try{
     const r = await fetch(GAS_URL,{method:'POST',body:JSON.stringify({
       action:'set_siklus', password:pw,
-      nama_siklus:nama, tgl_mulai:mulai, tgl_akhir:akhir
+      nama_siklus:nama, tgl_mulai:mulai, tgl_akhir:akhir, week_aktif:(document.getElementById('spvWeek')||{}).value||''
     })});
     const d = await r.json();
     if(d.ok){
