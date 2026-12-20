@@ -1633,16 +1633,18 @@ function bangunWorkbookSS(ExcelJS, c){
   // Rupiah ditampilkan tanpa 3 angka di belakang (160.520.000 -> 160.520); nilai negatif tetap negatif
   const rb = v => (v===null || v===undefined || v==='') ? null : Math.round(v/1000);
 
-  [12,40,14.4,16,13,13,12,13,10,13,13,12,13,13,14].forEach((w,i)=>{ ws.getColumn(i+1).width = w; });   // A..P
+  const SPON = !!c.grup;       // mode Stock Point: kolom STOK POINT setelah KODE, baris dikelompokkan per Stock Point
+  const LEB = [12,40,14.4,16,13,13,12,13,10,13,13,12,13,13,14];
+  (SPON ? [12,40,14.4,19].concat(LEB.slice(3)) : LEB).forEach((w,i)=>{ ws.getColumn(i+1).width = w; });
 
-  const KM = k => k > 3 ? k-1 : k;     // kolom SIKLUS (C) dihapus -> kolom lama >3 bergeser satu ke kiri
+  const KM = SPON ? (k => k===4 ? 3 : k) : (k => k > 3 ? k-1 : k);     // kolom SIKLUS dihapus; mode Stock Point menyisipkan kolom STOK POINT di D
   const mg = (r1,c1,r2,c2) => ws.mergeCells(r1,KM(c1),r2,KM(c2));
   // warna huruf: EC Hi (per hari) & Item (rata-rata). Hijau/kuning/merah muda/merah pekat/biru sesuai aturan supervisor
   const WARNA = {hijau:'FF15803D', kuning:'FFC79100', merahMuda:'FFEC4899', merahPekat:'FF991B1B', biru:'FF1D4ED8'};
   const warnaEC = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=25 ? WARNA.hijau : v>=23 ? WARNA.kuning : v>=21 ? WARNA.merahMuda : WARNA.merahPekat);
   const warnaItem = v => (v===null||v===undefined||isNaN(v)) ? null : (v>=10 ? WARNA.biru : v>=9 ? WARNA.hijau : v>=8 ? WARNA.kuning : v>=6 ? WARNA.merahMuda : WARNA.merahPekat);
   const sikPendek = String(c.siklus||'').replace(/\s*\d{4}\s*$/,'').trim();
-  function warnaBaris(r, dari, sampai, argb){ for(let k=dari;k<=sampai;k++){ if(k===3) continue; ws.getCell(r,KM(k)).fill = FILL(argb); } }
+  function warnaBaris(r, dari, sampai, argb){ for(let k=dari;k<=sampai;k++){ if(k===3) continue; ws.getCell(r,KM(k)).fill = FILL(argb); } if(SPON && dari<=4) ws.getCell(r,4).fill = FILL(argb); }
   function judul(r, teks, sampaiKol, P){
     ws.mergeCells(r,1,r,Math.max(sampaiKol,8));
     const ce = ws.getCell(r,1); ce.value = teks; ce.font = FONT(true,14); ce.fill = FILL(P.judul);
@@ -1660,6 +1662,7 @@ function bangunWorkbookSS(ExcelJS, c){
   }
   function header(r, kolom, P){
     kolom = kolom.filter((_,i)=>i!==2);          // buang judul kolom SIKLUS
+    if(SPON) kolom.splice(3,0,'STOK POINT');
     kolom.forEach((h,i)=>{ const ce = ws.getCell(r,i+1); ce.value = h; ce.font = FONT(true); ce.alignment = CEN; ce.border = BORDER; ce.fill = FILL(P.head); });
     ws.getRow(r).height = 22;
   }
@@ -1670,87 +1673,77 @@ function bangunWorkbookSS(ExcelJS, c){
     ce.font = warna ? {name:'Calibri', size:11, bold:true, color:{argb:warna}} : FONT(bold); ce.alignment = CEN; ce.border = BORDER;
     if(fmt) ce.numFmt = fmt;
   }
+  function isiSP(r, val){ const ce = ws.getCell(r,4); if(val!==null && val!==undefined && val!=='') ce.value = val; ce.font = FONT(false); ce.alignment = CEN; ce.border = BORDER; }
   function blokSS(r1, r2, P){          // kolom SS digabung vertikal
     for(let r=r1; r<=r2; r++){ ws.getCell(r,1).border = BORDER; ws.getCell(r,1).fill = FILL(P.ss); }
     if(r2 > r1) ws.mergeCells(r1,1,r2,1);
     const ce = ws.getCell(r1,1); ce.value = c.ss; ce.font = FONT(true); ce.alignment = CEN;
   }
   function kosong(r, dari, sampai){ for(let k=dari;k<=sampai;k++) isi(r,k,null); }
-  function identitas(r, x){ if(c.idFn){ const a = c.idFn(x); isi(r,2,a[0]); isi(r,4,a[1]); const baris = Math.max(String(a[0]).split('\n').reduce((n,t)=>n+Math.max(1,Math.ceil(t.length/30)),0), Math.ceil(String(a[1]).length/11)); if(baris > 1) ws.getRow(r).height = 16*Math.min(baris,6)+6; } else { isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); } }
-  function barisTotal(r){ isi(r,2,'TOTAL',null,true); isi(r,4,null); ws.getCell(r,1).border = BORDER; }
+  function identitas(r, x){ isi(r,2,c.nama[x.kode]||x.kode); isi(r,4,x.kode); if(SPON) isiSP(r, c.spDari ? c.spDari(x.kode) : ''); }
+  function barisTotal(r, label){ isi(r,2,label||'TOTAL',null,true); isi(r,4,null); if(SPON) isiSP(r,null); ws.getCell(r,1).border = BORDER; }
   const band = (i,P) => (i % 2 ? P.band : PUTIH);
 
+  // Susunan baris: biasa = salesman lalu TOTAL; mode Stock Point = per Stock Point (salesman + TOTAL) lalu TOTAL SS
+  const ENT = [];
+  if(SPON){ c.grup.forEach(g => { g.rows.forEach(x => ENT.push({t:'row', x})); ENT.push({t:'tot', tot:g.tot, label:'TOTAL'}); }); ENT.push({t:'tot', tot:c.tot, label:'TOTAL SS', akhir:true}); }
+  else { c.rows.forEach(x => ENT.push({t:'row', x})); ENT.push({t:'tot', tot:c.tot, label:'TOTAL', akhir:true}); }
+  const NR = ENT.length;
+  // tulis satu tabel: isiSlm(r,x) mengisi nilai salesman, isiTot(r,T) mengisi nilai total
+  function tabel(d, P, L, dataAwal, isiSlm, isiTot){
+    let idx = 0;
+    ENT.forEach((e,k)=>{
+      const r = d+k;
+      if(e.t === 'row'){ identitas(r,e.x); if(e.x.ada) isiSlm(r,e.x); else kosong(r,dataAwal,L); warnaBaris(r,2,L,band(idx++,P)); }
+      else { barisTotal(r, e.label); isiTot(r,e.tot); warnaBaris(r,1,L,P.total); }
+    });
+    blokSS(d, SPON ? d+NR-1 : d+NR-2, P);
+    return d+NR;
+  }
+
   /* ===== TABEL 1: PRODUKTIFITAS ITEM & EC ===== */
-  { const P = PAL.t1, L = 12, d1 = 4, t1 = d1+n;
+  { const P = PAL.t1, L = 12, d1 = 4;
     judul(1, 'LAPORAN PRODUKTIFITAS ITEM & EC SS '+c.ss+(c.judulTambah||''), 3, P);
     hariTgl(2);
     header(3, ['SS','NAMA SLM','SIKLUS','KODE','CALL','Call Mtd','EC HI','%','EC Mtd','%','Item Hi','Item Mtd'], P);
-    c.rows.forEach((x,i)=>{
-      const r = d1+i; identitas(r,x);
-      if(x.ada){ const t = turunanSS(x);
-        const hr = (x.hari||1)*(x.nslm||1), wE = warnaEC(x.ec/hr), wEM = warnaEC(t.ecMP===null ? null : t.ecMP*(x.call/hr)), wIh = warnaItem(t.itHAvg), wIm = warnaItem(t.itMAvg);
+    c._t1 = tabel(d1, P, L, 5, (r,x)=>{ const t = turunanSS(x);
+        const hr = (x.hari||1), wE = warnaEC(x.ec/hr), wEM = warnaEC(t.ecMP===null ? null : t.ecMP*(x.call/hr)), wIh = warnaItem(t.itHAvg), wIm = warnaItem(t.itMAvg);
         isi(r,5,x.call,NUM); isi(r,6,x.callM,NUM); isi(r,7,x.ec,NUM,false,wE); isi(r,8,t.ecP,PCT,false,wE);
         isi(r,9,x.ecM,NUM,false,wEM);  isi(r,10,t.ecMP,PCT,false,wEM);
         isi(r,11,t.itHAvg,AVG,false,wIh); isi(r,12,t.itMAvg,AVG,false,wIm);
-      } else { kosong(r,5,L); }
-      warnaBaris(r,2,L,band(i,P));
-    });
-    barisTotal(t1);
-    { const T = c.tot, t = turunanSS(T);
-      isi(t1,5,T.call,NUM,true); isi(t1,6,T.callM,NUM,true); isi(t1,7,T.ec,NUM,true); isi(t1,8,t.ecP,PCT,true);
-      isi(t1,9,T.ecM,NUM,true);  isi(t1,10,t.ecMP,PCT,true);
-      isi(t1,11,t.itHAvg,AVG,true); isi(t1,12,t.itMAvg,AVG,true); }
-    warnaBaris(t1,1,L,P.total);
-    blokSS(d1, d1+n-1, P);
-    c._t1 = t1;
+      }, (r,T)=>{ const t = turunanSS(T);
+        isi(r,5,T.call,NUM,true); isi(r,6,T.callM,NUM,true); isi(r,7,T.ec,NUM,true); isi(r,8,t.ecP,PCT,true);
+        isi(r,9,T.ecM,NUM,true);  isi(r,10,t.ecMP,PCT,true);
+        isi(r,11,t.itHAvg,AVG,true); isi(r,12,t.itMAvg,AVG,true); });
   }
 
   /* ===== TABEL 2: SALES (+ vs Target YTD, VS AOP) ===== */
-  const j2 = c._t1+2, d2 = j2+3, t2 = d2+n;
+  const j2 = c._t1+1, d2 = j2+3;
   { const P = PAL.t2, L = 12;
     judul(j2, 'LAPORAN SALES SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j2+1);
     header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%','vs Target YTD','%','VS AOP','%'], P);
-    c.rows.forEach((x,i)=>{
-      const r = d2+i; identitas(r,x);
-      if(x.ada){ const t = turunanSS(x);
-        isi(r,5,x.tM ? rb(x.tM) : null,NUM); isi(r,6,rb(x.sHi),NUM); isi(r,7,rb(x.sMTD),NUM); isi(r,8,t.mtdP,PCT);
-        isi(r,9,rb(t.vsYtd),NUM); isi(r,10,t.vsYtdP,PCT); isi(r,11,rb(t.vsAop),NUM); isi(r,12,t.vsAopP,PCT);
-      } else { kosong(r,5,L); }
-      warnaBaris(r,2,L,band(i,P));
-    });
-    barisTotal(t2);
-    { const T = c.tot, t = turunanSS(T);
-      isi(t2,5,rb(T.tM),NUM,true); isi(t2,6,rb(T.sHi),NUM,true); isi(t2,7,rb(T.sMTD),NUM,true); isi(t2,8,t.mtdP,PCT,true);
-      isi(t2,9,rb(t.vsYtd),NUM,true); isi(t2,10,t.vsYtdP,PCT,true); isi(t2,11,rb(t.vsAop),NUM,true); isi(t2,12,t.vsAopP,PCT,true);
-    }
-    warnaBaris(t2,1,L,P.total);
-    blokSS(d2, d2+n-1, P);
+    const vals = (r,x,b)=>{ const t = turunanSS(x);
+      isi(r,5,x.tM ? rb(x.tM) : null,NUM,b); isi(r,6,rb(x.sHi),NUM,b); isi(r,7,rb(x.sMTD),NUM,b); isi(r,8,t.mtdP,PCT,b);
+      isi(r,9,rb(t.vsYtd),NUM,b); isi(r,10,t.vsYtdP,PCT,b); isi(r,11,rb(t.vsAop),NUM,b); isi(r,12,t.vsAopP,PCT,b); };
+    c._t2 = tabel(d2, P, L, 5, (r,x)=>vals(r,x,false), (r,T)=>vals(r,T,true));
   }
 
   /* ===== TABEL 3: OD ===== */
-  const j3 = t2+2, d3 = j3+3, t3 = d3+n;
+  const j3 = c._t2+1, d3 = j3+3;
   { const P = PAL.t3, L = 8;
     judul(j3, 'LAPORAN OD SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j3+1);
     header(j3+2, ['SS','NAMA SLM','SIKLUS','KODE','Ending AR','Current Debt','OD value','%'], P);
-    c.rows.forEach((x,i)=>{
-      const r = d3+i; identitas(r,x);
-      if(x.ada && x.odAda){ const t = turunanSS(x);
-        isi(r,5,rb(x.ear),NUM); isi(r,6,rb(x.cd),NUM); isi(r,7,rb(x.od),NUM); isi(r,8,t.odP,PCT,false,(t.odP!==null&&t.odP>0.02)?WARNA.merahPekat:null);
-      } else { kosong(r,5,L); }
-      warnaBaris(r,2,L,band(i,P));
-    });
-    barisTotal(t3);
-    { const T = c.tot, t = turunanSS(T);
-      if(T.odN > 0){ isi(t3,5,rb(T.ear),NUM,true); isi(t3,6,rb(T.cd),NUM,true); isi(t3,7,rb(T.od),NUM,true); isi(t3,8,t.odP,PCT,true,(t.odP!==null&&t.odP>0.02)?WARNA.merahPekat:null); }
-      else kosong(t3,5,L); }
-    warnaBaris(t3,1,L,P.total);
-    blokSS(d3, d3+n-1, P);
+    const merah = t => (t.odP!==null&&t.odP>0.02) ? WARNA.merahPekat : null;
+    c._t3 = tabel(d3, P, L, 5, (r,x)=>{
+        if(!x.odAda){ kosong(r,5,L); return; }
+        const t = turunanSS(x); isi(r,5,rb(x.ear),NUM); isi(r,6,rb(x.cd),NUM); isi(r,7,rb(x.od),NUM); isi(r,8,t.odP,PCT,false,merah(t));
+      }, (r,T)=>{ if(T.odN > 0){ const t = turunanSS(T); isi(r,5,rb(T.ear),NUM,true); isi(r,6,rb(T.cd),NUM,true); isi(r,7,rb(T.od),NUM,true); isi(r,8,t.odP,PCT,true,merah(t)); } else kosong(r,5,L); });
   }
 
   /* ===== TABEL 4: POD TIDAK BAYAR (dari ARGS2 / isian salesman) ===== */
-  { const P = PAL.t4, L = 16, j4 = t3+2, d4 = j4+3, m = Math.max(pods.length, 1), t4 = d4+m;
+  { const P = PAL.t4, L = 16, j4 = c._t3+1, d4 = j4+3, m = Math.max(pods.length, 1), t4 = d4+m;
     judul(j4, 'LAPORAN POD TIDAK BAYAR SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j4+1);
     header(j4+2, ['SS','NAMA SLM','SIKLUS','KODE','CODE TOKO','NAMA TOKO','','ORDER DATE','DUE DATE','1-7','8-30','31-60','61-90','91-360','>360','TOTAL'], P);
@@ -1758,7 +1751,7 @@ function bangunWorkbookSS(ExcelJS, c){
     if(pods.length){
       pods.forEach((p,i)=>{
         const r = d4+i;
-        isi(r,2,c.nama[p.kode]||p.kode); isi(r,4,p.kode);
+        isi(r,2,c.nama[p.kode]||p.kode); isi(r,4,p.kode); if(SPON) isiSP(r, c.spDari ? c.spDari(p.kode) : '');
         isi(r,5,p.tokoKode||null); isi(r,6,p.toko); isi(r,7,null);
         isi(r,8,tglIdn(p.order)||null); isi(r,9,tglIdn(p.due)||null);
         p.b.forEach((v,k)=>{ isi(r,10+k, v ? rb(v) : null, NUM); });
@@ -1769,7 +1762,7 @@ function bangunWorkbookSS(ExcelJS, c){
     } else {
       isi(d4,2,'Tidak ada outlet tidak bayar'); kosong(d4,3,L); warnaBaris(d4,2,L,PUTIH); mg(d4,2,d4,L);
     }
-    isi(t4,2,'TOTAL',null,true); kosong(t4,3,9); ws.getCell(t4,1).border = BORDER;
+    barisTotal(t4, SPON ? 'TOTAL SS' : 'TOTAL'); kosong(t4,5,9);
     for(let k=0;k<6;k++){ const sum = pods.reduce((a,p)=>a+p.b[k],0); isi(t4,10+k, sum ? rb(sum) : null, NUM, true); }
     isi(t4,16, rb(pods.reduce((a,p)=>a+p.total,0)), NUM, true);
     warnaBaris(t4,1,L,P.total);
@@ -1941,21 +1934,15 @@ async function buatExcelDariData(dari, sampai, data, daftar, awalanFile){
   const {rows, tot, pods} = susunDataExcelSS(map, daftar, targetMap);
   showToast('Menyiapkan file Excel...');
   await muatExcelJS();
-  const dasar = {nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS, week:weekUntuk(sampai, sik)};
-  const grup = daftar.length > 1 ? daftarStockPoint(daftar) : [];
+  const dasar = {nama:namaMap, ss:String(SS_NAMA).toUpperCase(), siklus:sik, tglS, week:weekUntuk(sampai, sik), spDari: k => spDari(k) || 'TANPA STOCK POINT'};
+  const namaGrup = daftar.length > 1 ? daftarStockPoint(daftar) : [];
   let wb;
-  if(grup.length){
-    // Sheet SUPERVISOR = total keseluruhan + total per Stock Point; lalu 1 sheet per Stock Point (salesman di dalamnya)
-    wb = new window.ExcelJS.Workbook(); wb.creator = 'EFG Digital';
-    const spRows = grup.map(g => { const anggota = rows.filter(x => spKunci(x.kode) === g); const o = gabungBarisSS(anggota, g); return o; });
-    bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:'SUPERVISOR', rows:spRows, tot, pods, judulTambah:' — SUPERVISOR',
-      idFn: x => { const ang = rows.filter(y => spKunci(y.kode) === x.kode);
-        return [x.kode+'\n('+ang.map(y => namaMap[y.kode]||y.kode).join(', ')+')', ang.map(y => y.kode).join(', ')]; }}));
-    grup.forEach(g => {
-      const anggota = rows.filter(x => spKunci(x.kode) === g), setKode = new Set(anggota.map(x => x.kode));
-      bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {wb, sheetName:namaSheetSP(g).replace(/[\\\/\?\*\[\]:]/g,' ').substring(0,31), rows:anggota, tot:gabungBarisSS(anggota,g), pods:pods.filter(p => setKode.has(p.kode)),
-        judulTambah:' — STOCK POINT '+g}));
-    });
+  if(namaGrup.length){
+    // Satu sheet: kolom STOK POINT setelah KODE; per Stock Point = baris salesman + TOTAL; ditutup TOTAL SS
+    const grup = namaGrup.map(g => { const anggota = rows.filter(x => spKunci(x.kode) === g); return {nama:g, rows:anggota, tot:gabungBarisSS(anggota,g)}; });
+    const urutG = {}; namaGrup.forEach((g,i)=>{ urutG[g]=i; });
+    const podsUrut = pods.map((p,i)=>({p,i})).sort((a,b)=> (urutG[spKunci(a.p.kode)]-urutG[spKunci(b.p.kode)]) || (a.i-b.i)).map(o=>o.p);
+    wb = bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {rows, tot, pods:podsUrut, grup}));
   } else {
     wb = bangunWorkbookSS(window.ExcelJS, Object.assign({}, dasar, {rows, tot, pods}));
   }
