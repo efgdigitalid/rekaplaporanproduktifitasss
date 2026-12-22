@@ -1591,12 +1591,13 @@ function susunDataExcelSS(map, daftar, targetMap, podExtra){
       pod:bacaPodRow(r) };
   });
   rows.forEach(x=>{ if(x.ada){ x.itHEc = x.itH>0 ? x.ec : 0; x.itMEc = x.itM>0 ? x.ecM : 0; x.ytdS = x.sMTD; x.aopS = x.sMTD; x.lyS = x.sMTD;
+    x.mtdYear = x.mtdPrev + x.sMTD;     // MTD Year = MTD siklus 1 s/d siklus sebelumnya + MTD siklus berjalan
     // Target YTD dari tabel Last Year: target = LY siklus 1..n, realisasi = Sales MTD siklus 1..n-1 + MTD siklus berjalan
     if(x.lyCum > 0){ x.tytd = x.lyCum; x.ytdS = x.mtdPrev + x.sMTD; } } });
-  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0,ytdS:0,tytd:0,aopS:0,aop:0,lyS:0,ly:0};
+  const tot = {call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0,ytdS:0,tytd:0,aopS:0,aop:0,lyS:0,ly:0,mtdYear:0};
   rows.forEach(x=>{
     if(!x.ada) return;
-    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc'].forEach(f=>{ tot[f] += x[f]; });
+    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc','mtdYear'].forEach(f=>{ tot[f] += x[f]; });
     if(x.odAda) tot.odN++;
     if(x.tytd > 0){ tot.ytdS += x.ytdS; tot.tytd += x.tytd; }     // hanya salesman yang punya target
     if(x.aop  > 0){ tot.aopS += x.aopS; tot.aop  += x.aop; }
@@ -1618,11 +1619,11 @@ function susunDataExcelSS(map, daftar, targetMap, podExtra){
 
 // Gabungkan beberapa baris salesman (satu Stock Point) menjadi satu baris/total, aturan sama dengan TOTAL
 function gabungBarisSS(list, kode){
-  const o = {kode, ada:false, hari:1, nslm:0, call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0,ytdS:0,tytd:0,aopS:0,aop:0,lyS:0,ly:0,odAda:false};
+  const o = {kode, ada:false, hari:1, nslm:0, call:0,callM:0,ec:0,ecM:0,itH:0,itM:0,tM:0,sHi:0,sMTD:0,ear:0,cd:0,od:0,itHEc:0,itMEc:0,odN:0,ytdS:0,tytd:0,aopS:0,aop:0,lyS:0,ly:0,mtdYear:0,odAda:false};
   list.forEach(x=>{
     if(!x.ada) return;
     o.ada = true; o.nslm++; o.hari = Math.max(o.hari, x.hari||1);
-    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc'].forEach(f=>{ o[f] += x[f]; });
+    ['call','callM','ec','ecM','itH','itM','tM','sHi','sMTD','ear','cd','od','itHEc','itMEc','mtdYear'].forEach(f=>{ o[f] += x[f]; });
     if(x.odAda){ o.odN++; o.odAda = true; }
     if(x.tytd > 0){ o.ytdS += x.ytdS; o.tytd += x.tytd; }
     if(x.aop  > 0){ o.aopS += x.aopS; o.aop  += x.aop; }
@@ -1671,7 +1672,7 @@ function bangunWorkbookSS(ExcelJS, c){
   const rb = v => (v===null || v===undefined || v==='') ? null : Math.round(v/1000);
 
   const SPON = !!c.grup;       // mode Stock Point: kolom STOK POINT setelah KODE, baris dikelompokkan per Stock Point
-  const LEB = [12,40,14.4,16,13,13,12,13,10,13,13,12,13,13,14];
+  const LEB = [12,40,14.4,16,13,13,12,13,10,13,13,14,12,13,13,14,13];
   (SPON ? [12,40,14.4,19].concat(LEB.slice(3)) : LEB).forEach((w,i)=>{ ws.getColumn(i+1).width = w; });
 
   const KM = SPON ? (k => k===4 ? 3 : k) : (k => k > 3 ? k-1 : k);     // kolom SIKLUS dihapus; mode Stock Point menyisipkan kolom STOK POINT di D
@@ -1754,16 +1755,18 @@ function bangunWorkbookSS(ExcelJS, c){
         isi(r,11,t.itHAvg,AVG,true); isi(r,12,t.itMAvg,AVG,true); });
   }
 
-  /* ===== TABEL 2: SALES (+ Target Last Year, vs Target YTD, VS AOP) ===== */
+  /* ===== TABEL 2: SALES (+ Target Last Year, Target YTD, vs Target YTD, VS AOP) ===== */
   const j2 = c._t1+1, d2 = j2+3;
-  { const P = PAL.t2, L = 14;
+  { const P = PAL.t2, L = 16;
     judul(j2, 'LAPORAN SALES SS '+c.ss+(c.judulTambah||''), 2, P);
     hariTgl(j2+1);
-    header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%','Target Last Year','%','vs Target YTD','%','VS AOP','%'], P);
+    header(j2+2, ['SS','NAMA SLM','SIKLUS','KODE','Target 2026','Sales hi','MTD','%','MTD Year','Target Last Year','%','Target YTD','vs Target YTD','%','VS AOP','%'], P);
     const vals = (r,x,b)=>{ const t = turunanSS(x);
       isi(r,5,x.tM ? rb(x.tM) : null,NUM,b); isi(r,6,rb(x.sHi),NUM,b); isi(r,7,rb(x.sMTD),NUM,b); isi(r,8,t.mtdP,PCT,b);
-      isi(r,9,x.ly ? rb(x.ly) : null,NUM,b); isi(r,10,t.lyP,PCT,b);
-      isi(r,11,rb(t.vsYtd),NUM,b); isi(r,12,t.vsYtdP,PCT,b); isi(r,13,rb(t.vsAop),NUM,b); isi(r,14,t.vsAopP,PCT,b); };
+      isi(r,9,rb(x.mtdYear||0),NUM,b);                    // MTD Year = akumulasi MTD tiap siklus tahun berjalan
+      isi(r,10,x.ly ? rb(x.ly) : null,NUM,b); isi(r,11,t.lyP,PCT,b);
+      isi(r,12,x.tytd > 0 ? rb(x.tytd) : null,NUM,b);     // Target YTD = LY siklus 1 s/d siklus aktif (atau isian manual)
+      isi(r,13,rb(t.vsYtd),NUM,b); isi(r,14,t.vsYtdP,PCT,b); isi(r,15,rb(t.vsAop),NUM,b); isi(r,16,t.vsAopP,PCT,b); };
     c._t2 = tabel(d2, P, L, 5, (r,x)=>vals(r,x,false), (r,T)=>vals(r,T,true));
   }
 
@@ -2702,7 +2705,9 @@ async function tambahLastYear(targetMap, sik, sumber){
   try{
     const d = await ambilLastYear(sik, sumber === 'impor' || sumber === true ? 'impor' : 'laporan'), n = d.nomor;
     if(!n) return targetMap;
-    Object.keys(d.ly||{}).forEach(k=>{
+    const semua = {}; Object.keys(d.ly||{}).forEach(k=>{ semua[k]=1; }); if(kumulatif) Object.keys(d.mtd_sebelum||{}).forEach(k=>{ semua[k]=1; });
+    Object.keys(semua).forEach(k=>{
+      if(!(d.ly||{})[k]){ targetMap[k] = Object.assign(targetMap[k]||{tytd:0, aop:0}, {mtdPrev:Number((d.mtd_sebelum||{})[k])||0}); return; }   // tanpa baris Last Year: MTD Year saja
       const v = d.ly[k].v||[], lyN = Number(v[n-1])||0, cum = v.slice(0,n).reduce((a,x)=>a+(Number(x)||0),0);
       const tambah = kumulatif ? {ly:lyN, lyCum:cum, mtdPrev:Number((d.mtd_sebelum||{})[k])||0} : {ly:lyN};
       targetMap[k] = Object.assign(targetMap[k]||{tytd:0, aop:0}, tambah);
